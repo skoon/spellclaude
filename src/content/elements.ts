@@ -1,0 +1,77 @@
+import { Registry, type ElementDefinition } from '../spells/registries';
+import type { ElementKind } from '../spells/elements';
+
+const ELEMENTS: readonly ElementDefinition[] = [
+  {
+    kind: 'kinetic',
+    name: 'Kinetic',
+    manaMult: 0.85,
+    entropyMult: 0.8,
+    powerMult: 1.1,
+    onHit: null,
+    leaves: null,
+    tags: ['physical', 'force'],
+  },
+  {
+    kind: 'cryo',
+    name: 'Cryo',
+    manaMult: 1.0,
+    entropyMult: 1.0,
+    powerMult: 0.9,
+    onHit: { status: 'chilled', duration: 3, stacks: 1 },
+    leaves: null,
+    tags: ['elemental', 'cold'],
+  },
+  {
+    kind: 'pyro',
+    name: 'Pyro',
+    manaMult: 1.05,
+    entropyMult: 1.25,
+    powerMult: 1.05,
+    onHit: { status: 'burning', duration: 3, stacks: 1 },
+    leaves: { surface: 'fire', radius: 0, amount: 2, duration: 3 },
+    tags: ['elemental', 'heat'],
+  },
+  {
+    kind: 'toxic',
+    name: 'Toxic',
+    manaMult: 0.95,
+    entropyMult: 1.1,
+    powerMult: 0.8,
+    onHit: { status: 'poisoned', duration: 4, stacks: 1 },
+    leaves: { surface: 'toxic_cloud', radius: 0, amount: 3, duration: 3 },
+    tags: ['elemental', 'corrosive'],
+  },
+  {
+    kind: 'voltage',
+    name: 'Voltage',
+    manaMult: 1.15,
+    entropyMult: 1.3,
+    powerMult: 1.0,
+    onHit: { status: 'shocked', duration: 2, stacks: 1 },
+    leaves: null,
+    tags: ['elemental', 'electric'],
+  },
+  {
+    kind: 'void',
+    name: 'Void',
+    manaMult: 1.35,
+    entropyMult: 1.6,
+    powerMult: 1.2,
+    onHit: { status: 'void_marked', duration: 3, stacks: 1 },
+    leaves: { surface: 'void_rift', radius: 0, amount: 2, duration: 2 },
+    tags: ['arcane', 'entropic'],
+  },
+  {
+    kind: 'radiant',
+    name: 'Radiant',
+    manaMult: 1.2,
+    entropyMult: 0.7,
+    powerMult: 0.95,
+    onHit: { status: 'blinded', duration: 2, stacks: 1 },
+    leaves: null,
+    tags: ['arcane', 'light'],
+  },
+];
+
+export const elementRegistry = new Registry<ElementKind, ElementDefinition>(ELEMENTS);

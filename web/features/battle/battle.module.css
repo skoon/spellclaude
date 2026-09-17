@@ -1,0 +1,261 @@
+.battle {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+  display: grid;
+  gap: 16px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.eyebrow {
+  margin: 0;
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rubric);
+}
+
+.title {
+  font: 400 34px/1.1 var(--display);
+}
+
+.title:focus {
+  outline: none;
+}
+
+.objective {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+}
+
+.phase {
+  margin: 0;
+  font: 500 14px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.header button,
+.actions button,
+.outcomeActions button {
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 600px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.field {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+}
+
+.resources {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font: 14px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.actions button[aria-pressed='true'] {
+  background: var(--lapis-wash);
+  border-color: var(--lapis);
+}
+
+.endTurn {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.battle kbd {
+  font: 11px var(--mono);
+  padding: 0 4px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  color: var(--ink-soft);
+}
+
+.spells {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
+}
+
+.spells button {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+
+.spellName {
+  font-family: var(--serif);
+  font-weight: 600;
+}
+
+.spellCost {
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.paradox {
+  color: var(--amber);
+}
+
+.unavailable {
+  color: var(--rubric);
+}
+
+.forecast {
+  min-height: 1.5em;
+  font-size: 14px;
+}
+
+.forecast p,
+.forecast ul {
+  margin: 0 0 4px;
+}
+
+.forecast ul {
+  padding-left: 18px;
+}
+
+.forecast li[data-friendly],
+.forecast p[data-refused] {
+  color: var(--rubric);
+}
+
+.shift {
+  padding-left: 8px;
+  border-left: 2px dashed var(--rubric);
+}
+
+.side {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.panelTitle {
+  margin-bottom: 6px;
+  font: 600 11px/1.2 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.quiet {
+  margin: 0;
+  color: var(--ink-faint);
+}
+
+.intents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.order {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--rubric);
+  color: var(--surface);
+  font: 600 11px var(--sans);
+}
+
+.damage {
+  color: var(--rubric);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.inspector p {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.coord {
+  font-family: var(--mono);
+  letter-spacing: 0;
+}
+
+.log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+
+.log li[data-divider] {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.outcome {
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+}
+
+.outcome::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.outcome h2 {
+  font: 400 26px/1.15 var(--display);
+}
+
+.outcomeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
