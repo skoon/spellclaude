@@ -251,4 +251,15 @@ describe('renderScene', () => {
     expect(inLayer('cursor').find((c) => c.name === 'strokeRect')!.args.slice(0, 2)).toEqual([4 * CELL + 1.5, 2 * CELL + 1.5]);
   });
 
+  it('draws loaded sprites in the painted view, and none in Tactical View', () => {
+    const state = start();
+    const sprites = new Map(['wall', 'floor_1', 'floor_2', 'floor_3', 'floor_high', 'apostate'].map((name) => [name, { name } as unknown as CanvasImageSource]));
+    const drawn = (tactical: boolean) => {
+      const { ctx, calls } = recordingContext();
+      renderScene(ctx, { scene: sceneOf(state, { tactical }), cell: CELL, paint: PAINT, textures: TEXTURES, sprites });
+      return new Set(calls.filter((c) => c.name === 'drawImage').map((c) => (c.args[0] as { name: string }).name));
+    };
+    expect(drawn(false)).toEqual(new Set(['wall', 'floor_1', 'floor_2', 'floor_3', 'floor_high', 'apostate']));
+    expect(drawn(true).size).toBe(0);
+  });
 });

@@ -6,6 +6,7 @@ import styles from './board.module.css';
 import { readPaint, type Paint } from './paint';
 import { renderScene } from './render';
 import { buildScene, type Highlight } from './scene';
+import { loadSprites, type Sprites } from './sprites';
 import { makeTextures, type Textures } from './textures';
 import type { Frame } from './timeline';
 
@@ -57,6 +58,7 @@ export function Board(props: BoardProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
   const [paint, setPaint] = useState<Paint | null>(null);
+  const [sprites, setSprites] = useState<Sprites | undefined>(undefined);
   const textures = useRef<{ paint: Paint; textures: Textures } | null>(null);
 
   const scene = useMemo(
@@ -91,6 +93,14 @@ export function Board(props: BoardProps) {
   }, []);
 
   useEffect(() => {
+    let live = true;
+    void loadSprites().then((loaded) => live && setSprites(loaded));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (width === 0 || !paint) return;
     const element = canvas.current!;
     const ctx = element.getContext('2d');
@@ -106,8 +116,8 @@ export function Board(props: BoardProps) {
       };
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    renderScene(ctx, { scene, cell, paint, textures: textures.current.textures, frame });
-  }, [scene, width, paint, frame]);
+    renderScene(ctx, { scene, cell, paint, textures: textures.current.textures, sprites, frame });
+  }, [scene, width, paint, sprites, frame]);
 
   const tones = useMemo(() => new Map(scene.highlights.map((h) => [`${h.at.x},${h.at.y}`, h.tone])), [scene.highlights]);
 

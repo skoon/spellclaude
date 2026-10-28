@@ -2,7 +2,8 @@ import type { Coord } from '@engine/api';
 import { STATUS_NAMES } from '@engine/api';
 import { groundColour, type Paint } from './paint';
 import { airPattern, groundPattern, sourcePattern } from './motifs';
-import { dangerByTile, type Scene, type SceneUnit } from './scene';
+import { dangerByTile, type Scene, type SceneTile, type SceneUnit } from './scene';
+import { unitSprite, type Sprites } from './sprites';
 import type { TextureId, Textures } from './textures';
 import type { Frame, Mark } from './timeline';
 
@@ -34,6 +35,7 @@ export type Ctx2D = Pick<
   | 'fillText'
   | 'strokeText'
   | 'setLineDash'
+  | 'drawImage'
 > & {
   fillStyle: CanvasRenderingContext2D['fillStyle'];
   strokeStyle: CanvasRenderingContext2D['strokeStyle'];
@@ -43,6 +45,7 @@ export type Ctx2D = Pick<
   textBaseline: CanvasTextBaseline;
   globalAlpha: number;
   lineCap: CanvasLineCap;
+  imageSmoothingEnabled: boolean;
 };
 
 /** What the renderer reports as it draws: which layer, which unit, which pattern on which tile. */
@@ -54,6 +57,8 @@ export interface RenderInput {
   readonly cell: number;
   readonly paint: Paint;
   readonly textures: Textures;
+  /** Pixel-art sprites for the painted view; anything missing is drawn in vectors. */
+  readonly sprites?: Sprites;
   readonly frame?: Frame | null;
   readonly trace?: (event: TraceEvent) => void;
 }
@@ -64,6 +69,7 @@ export type Layer = (typeof LAYERS)[number];
 export function renderScene(ctx: Ctx2D, input: RenderInput): void {
   const { scene, cell } = input;
   ctx.clearRect(0, 0, scene.width * cell, scene.height * cell);
+  ctx.imageSmoothingEnabled = false;
   for (const layer of LAYERS) {
     input.trace?.({ layer });
     ctx.save();
@@ -75,6 +81,19 @@ export function renderScene(ctx: Ctx2D, input: RenderInput): void {
 type Draw = (ctx: Ctx2D, input: RenderInput) => void;
 
 const centre = (at: Coord, cell: number): Coord => ({ x: at.x * cell + cell / 2, y: at.y * cell + cell / 2 });
+
+/** The painted view's sprite by name, or null in Tactical View or when it isn't loaded. */
+function sprite(input: RenderInput, name: string): CanvasImageSource | null {
+  return input.scene.tactical ? null : (input.sprites?.get(name) ?? null);
+}
+
+const night = (input: RenderInput): string => (input.paint.token('color-scheme') === 'dark' ? '_dark' : '');
+
+/** The floor sprite under a tile: boards on raised ground, flagstones below, mostly plain, a few chipped or cracked. */
+function floorSprite(input: RenderInput, tile: SceneTile): CanvasImageSource | null {
+  const cut = [1, 1, 1, 2, 3][(tile.x * 7 + tile.y * 3) % 5];
+  return sprite(input, (tile.elevation > 0 ? 'floor_high' : `floor_${cut}`) + night(input));
+}
 
 function withTexture(ctx: Ctx2D, input: RenderInput, id: TextureId, at: Coord, draw: () => void): void {
   const pattern = input.textures.get(id);
@@ -94,19 +113,27 @@ const ground: Draw = (ctx, input) => {
     const x = tile.x * cell;
     const y = tile.y * cell;
     switch (tile.kind) {
-      case 'wall':
+      case 'wall': {
+        const wall = sprite(input, `wall${night(input)}`);
+        if (wall) {
+          ctx.drawImage(wall, x, y, cell, cell);
+          break;
+        }
         ctx.fillStyle = paint.inkSoft;
         ctx.fillRect(x, y, cell, cell);
         if (!scene.tactical) withTexture(ctx, input, 'stone', tile, () => ctx.fillRect(x, y, cell, cell));
         break;
+      }
       case 'chasm':
         ctx.fillStyle = paint.ink;
         ctx.fillRect(x, y, cell, cell);
         break;
       default: {
+        const floor = floorSprite(input, tile);
         ctx.fillStyle = tile.elevation > 0 || tile.kind === 'fixture' ? paint.surfaceSunk : paint.surface;
         ctx.fillRect(x, y, cell, cell);
-        if (!scene.tactical) {
+        if (floor) ctx.drawImage(floor, x, y, cell, cell);
+        else if (!scene.tactical) {
           ctx.globalAlpha = 0.9;
           withTexture(ctx, input, 'vellum', tile, () => ctx.fillRect(x, y, cell, cell));
           ctx.globalAlpha = 1;
@@ -127,7 +154,9 @@ const ground: Draw = (ctx, input) => {
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
 
-    if (tile.kind === 'crate') {
+    const prop = tile.kind === 'crate' || tile.kind === 'shelf' ? sprite(input, tile.kind) : null;
+    if (prop) ctx.drawImage(prop, x, y, cell, cell);
+    else if (tile.kind === 'crate') {
       ctx.fillStyle = paint.inkSoft;
       ctx.fillRect(x + 5, y + 5, cell - 10, cell - 10);
       ctx.strokeStyle = paint.surface;
@@ -139,7 +168,7 @@ const ground: Draw = (ctx, input) => {
       ctx.lineTo(x + 7, y + cell - 7);
       ctx.stroke();
     }
-    if (tile.kind === 'shelf') {
+    else if (tile.kind === 'shelf') {
       // Metal stacks: a frame with shelves, drawn as rails.
       ctx.fillStyle = paint.inkSoft;
       ctx.fillRect(x + 4, y + 4, cell - 8, cell - 8);
@@ -171,7 +200,9 @@ const terrain: Draw = (ctx, input) => {
       if (tile.groundTurns !== null) durationRing(ctx, paint, { x: x + 8, y: y + cell - 8 }, tile.groundTurns);
     }
     if (tile.air) withTexture(ctx, input, airPattern(tile.air), tile, () => ctx.fillRect(x, y, cell, cell / 2));
-    if (tile.fixture) {
+    const fixture = tile.fixture && sprite(input, `${tile.fixture.kind}${tile.fixture.used ? '_used' : ''}`);
+    if (fixture) ctx.drawImage(fixture, x + cell * 0.1, y + cell * 0.1, cell * 0.8, cell * 0.8);
+    else if (tile.fixture) {
       ctx.globalAlpha = tile.fixture.used ? 0.35 : 1;
       ctx.fillStyle = paint.amber;
       ctx.font = `${Math.round(cell * 0.45)}px Georgia, serif`;
@@ -321,7 +352,19 @@ function drawUnit(ctx: Ctx2D, input: RenderInput, unit: SceneUnit, at: Coord): v
   const r = cell * 0.32;
   const body = unit.team === 'player' ? paint.lapis : unit.team === 'hostile' ? paint.ink : paint.amber;
 
-  if (scene.tactical) {
+  const image = sprite(input, unitSprite(unit.name));
+  if (image) {
+    // A pool of team colour at its feet, so sides read at a glance; then the sprite.
+    const alpha = ctx.globalAlpha;
+    ctx.globalAlpha = alpha * 0.45;
+    ctx.fillStyle = unit.team === 'hostile' ? paint.rubric : body;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y + r * 0.95, r * 0.95, r * 0.32, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+    const size = cell * 0.9;
+    ctx.drawImage(image, c.x - size / 2, c.y - size / 2 - cell * 0.04, size, size);
+  } else if (scene.tactical) {
     ctx.fillStyle = body;
     ctx.beginPath();
     ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
