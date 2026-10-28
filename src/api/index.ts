@@ -7,3 +7,4 @@ export type { TacticsEvent, Coord, ResolutionStep, ParadoxOutcome, CastRejection
 export * from './encounter';
 export type { EncounterState, Intent, IntentKind, Fixture, Phase } from '../encounter/types';
 export { reachable } from '../encounter/paths';
+export * from './expedition';

@@ -2,7 +2,9 @@
 
 import { APOSTATE, pathKey, type Analysis, type Incantation } from '@engine/api';
 import { useId } from 'react';
-import { signed, sourceColor } from '@/lib/glyphs';
+import { signed } from '@/lib/glyphs';
+import { Keyworded } from '../help/Keyworded';
+import { Sigil } from '../sigil/Sigil';
 import { clauseLabel } from './IncantationEditor';
 import styles from './scriptorium.module.css';
 
@@ -11,11 +13,13 @@ interface FolioProps {
   readonly analysis: Analysis;
   readonly highlight: string | null;
   readonly onRename: (name: string) => void;
+  /** Cost rows and lint notes; Apprentice mode opens them with Inflections. */
+  readonly detail: boolean;
 }
 
 const percent = (n: number): string => `${Math.round(n * 100)}%`;
 
-export function Folio({ spell, analysis, highlight, onRename }: FolioProps) {
+export function Folio({ spell, analysis, highlight, onRename, detail }: FolioProps) {
   const nameId = useId();
   const { price, validation, description, lint } = analysis;
   const overComposure = price.instability > APOSTATE.composure;
@@ -27,7 +31,7 @@ export function Folio({ spell, analysis, highlight, onRename }: FolioProps) {
       </h2>
 
       <div className={styles.nameRow}>
-        <Sigil spell={spell} />
+        <Sigil spell={spell} labelled />
         <div className={styles.nameField}>
           <label htmlFor={nameId} className="visually-hidden">
             Spell name
@@ -46,7 +50,7 @@ export function Folio({ spell, analysis, highlight, onRename }: FolioProps) {
       <div className={styles.description} aria-live="off">
         {description.clauses.map((c) => (
           <p key={pathKey(c.path)} data-highlight={highlight === (c.path.join('.') || 'primary') || undefined}>
-            {c.text}
+            <Keyworded text={c.text} />
           </p>
         ))}
       </div>
@@ -106,6 +110,7 @@ export function Folio({ spell, analysis, highlight, onRename }: FolioProps) {
         )}
       </p>
 
+      {detail && (
       <details className={styles.rows}>
         <summary>Cost rows ({price.rows.length})</summary>
         <table>
@@ -138,8 +143,9 @@ export function Folio({ spell, analysis, highlight, onRename }: FolioProps) {
           </tfoot>
         </table>
       </details>
+      )}
 
-      {(validation.errors.length > 0 || validation.sealed.length > 0 || lint.length > 0) && (
+      {(validation.errors.length > 0 || validation.sealed.length > 0 || (detail && lint.length > 0)) && (
         <ul className={styles.issues} aria-label="Problems and warnings">
           {validation.errors.map((e, i) => (
             <li key={`e${i}`} data-severity="error">
@@ -151,7 +157,7 @@ export function Folio({ spell, analysis, highlight, onRename }: FolioProps) {
               <span className={styles.issueWhere}>{clauseLabel(s.path)}</span> {s.label} is sealed in this build: it can be priced, not cast.
             </li>
           ))}
-          {lint.map((n, i) => (
+          {(detail ? lint : []).map((n, i) => (
             <li key={`l${i}`} data-severity={n.severity}>
               <span className={styles.issueWhere}>{clauseLabel(n.path)}</span> {n.message}
             </li>
@@ -163,34 +169,5 @@ export function Folio({ spell, analysis, highlight, onRename }: FolioProps) {
         {validation.castable ? 'Ready to prepare and cast.' : validation.errors.length > 0 ? 'Not yet a legal spell.' : 'Legal, but sealed in this build.'}
       </p>
     </section>
-  );
-}
-
-const FORM_SHAPES: Readonly<Record<string, string>> = {
-  projectile: 'M24 4 L44 24 L24 44 L4 24 Z',
-  beam: 'M4 18 H44 V30 H4 Z',
-  cone: 'M24 4 L44 44 H4 Z',
-  wave: 'M4 30 Q14 10 24 30 T44 30 V44 H4 Z',
-  wall: 'M10 4 H38 V44 H10 Z',
-  zone: 'M24 4 A20 20 0 1 1 23.99 4 Z',
-  trap: 'M4 4 H44 V44 H4 Z',
-  shield: 'M24 4 L44 12 V26 Q44 40 24 44 Q4 40 4 26 V12 Z',
-  enchantment: 'M22 4 H26 V32 H34 V36 H26 V44 H22 V36 H14 V32 H22 Z',
-  summon: 'M24 4 L30 18 L44 18 L33 28 L37 44 L24 35 L11 44 L15 28 L4 18 L18 18 Z',
-};
-
-/** Outer silhouette from the Form, fill from the Source, a notch per Behavior, a dot per linked clause. */
-function Sigil({ spell }: { spell: Incantation }) {
-  const { form, source, behaviors } = spell.primary;
-  return (
-    <svg className={styles.sigil} viewBox="0 0 48 48" role="img" aria-label="Spell sigil">
-      <path d={form ? FORM_SHAPES[form] : FORM_SHAPES.zone} fill={source ? sourceColor(source) : 'var(--surface-sunk)'} stroke="var(--ink)" strokeWidth="1.5" />
-      {behaviors.map((_, i) => (
-        <rect key={i} x={20 + i * 6} y={1} width={4} height={6} fill="var(--ink)" />
-      ))}
-      {spell.links.map((_, i) => (
-        <circle key={i} cx={10 + i * 8} cy={46} r={2} fill="var(--lapis)" />
-      ))}
-    </svg>
   );
 }

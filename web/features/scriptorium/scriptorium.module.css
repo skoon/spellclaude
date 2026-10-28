@@ -1,45 +1,19 @@
 .shell {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding-inline: 20px;
-  padding-block: 20px 64px;
-  display: grid;
-  gap: 16px;
+  composes: page from '../shell/shell.module.css';
+  --page-width: 1440px;
 }
 
-/* ------------------------------------------------------------ masthead */
+/* ------------------------------------------------------------ header */
 
-.masthead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 20px;
-  border-bottom: 1px solid var(--rule-strong);
-  padding-bottom: 12px;
-}
-
-.eyebrow {
-  margin: 0;
-  width: 100%;
-  font: 500 11px/1 var(--sans);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--rubric);
-}
-
-.title {
-  font: 400 34px/1.1 var(--display);
+.grammarToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-body);
 }
 
 .enterBattle {
-  margin-left: auto;
-  padding: 6px 14px;
-  background: var(--ink);
-  color: var(--surface);
-  border: 1px solid var(--ink);
-  border-radius: var(--radius);
-  font-weight: 600;
-  cursor: pointer;
+  composes: primary from '../shell/shell.module.css';
 }
 
 .armedBanner {
@@ -47,26 +21,23 @@
   padding: 4px 10px;
   background: var(--lapis-wash);
   border-left: 3px solid var(--lapis);
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .panelTitle {
-  font: 600 11px/1 var(--sans);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
+  composes: panelTitle from '../shell/shell.module.css';
   margin-bottom: 10px;
 }
 
 .hint {
   margin: 6px 0;
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--ink-soft);
 }
 
 .hintInline {
   margin-left: 8px;
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--ink-faint);
 }
 
@@ -94,7 +65,7 @@
 
 .grimoireSlots button {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto auto 1fr;
   grid-template-rows: auto auto;
   column-gap: 8px;
   text-align: left;
@@ -114,17 +85,22 @@
 .slotNumber {
   grid-row: span 2;
   align-self: center;
-  font: 500 18px/1 var(--display);
+  font: 500 var(--text-heading)/1 var(--display);
   color: var(--ink-faint);
+}
+
+.slotSigil {
+  grid-row: span 2;
+  align-self: center;
 }
 
 .slotName {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .slotState {
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--amber);
 }
 
@@ -163,7 +139,7 @@
 }
 
 .dialog h2 {
-  font: 400 26px/1.2 var(--display);
+  font: 400 var(--text-display)/1.2 var(--display);
 }
 
 .templateList {
@@ -186,7 +162,7 @@
 }
 
 .templateList span {
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--ink-soft);
 }
 
@@ -214,14 +190,12 @@
   }
 }
 
-.satchel,
-.incantation,
-.folio {
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  padding: 14px;
-  min-width: 0;
+.satchel {
+  composes: panel from '../shell/shell.module.css';
+}
+
+.incantation {
+  composes: panel from '../shell/shell.module.css';
 }
 
 /* ------------------------------------------------------------- satchel */
@@ -234,7 +208,7 @@
 
 .familyTab {
   padding: 4px 8px;
-  font-size: 13px;
+  font-size: var(--text-small);
   background: transparent;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
@@ -252,7 +226,7 @@
   gap: 6px;
   align-items: center;
   margin-top: 10px;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 
 .chipList {
@@ -305,11 +279,11 @@
 
 .chipName {
   font-weight: 500;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .chipCost {
-  font: 12px/1 var(--mono);
+  font: var(--text-small)/1 var(--mono);
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -319,8 +293,51 @@
   margin-left: 1px;
 }
 
+.count {
+  font: 600 var(--text-small)/1 var(--mono);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.commitBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+}
+
+.commitBar p {
+  margin: 0;
+  flex: 1 1 260px;
+  font-size: var(--text-body);
+}
+
+.commitBar button {
+  padding: 6px 12px;
+  background: var(--ground);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.commitBar button[data-primary] {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+  font-weight: 600;
+}
+
+.refusal {
+  color: var(--rubric);
+}
+
 .sealed {
-  font-size: 10px;
+  font-size: var(--text-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--amber);
@@ -363,7 +380,7 @@
 }
 
 .clauseTitle {
-  font: 400 19px/1.2 var(--display);
+  font: 400 var(--text-heading)/1.2 var(--display);
 }
 
 .linkTools {
@@ -380,7 +397,7 @@
 }
 
 .of {
-  font: italic 16px var(--display);
+  font: italic var(--text-lead) var(--display);
   color: var(--ink-soft);
 }
 
@@ -421,7 +438,7 @@
   border: 0;
   background: transparent;
   color: var(--ink-soft);
-  font-size: 16px;
+  font-size: var(--text-lead);
   cursor: pointer;
   border-radius: var(--radius);
 }
@@ -436,7 +453,7 @@
   border-radius: var(--radius);
   background: transparent;
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: var(--text-small);
   cursor: pointer;
 }
 
@@ -448,7 +465,7 @@
 }
 
 .dropPreview {
-  font: 12px/1.3 var(--mono);
+  font: var(--text-small)/1.3 var(--mono);
   color: var(--lapis);
 }
 
@@ -463,7 +480,7 @@
 
 .addNested {
   justify-self: start;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 
 .condition {
@@ -480,7 +497,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 
 .condition select,
@@ -494,6 +511,7 @@
 /* ---------------------------------------------------------------- folio */
 
 .folio {
+  composes: panel from '../shell/shell.module.css';
   display: grid;
   gap: 12px;
 }
@@ -502,12 +520,6 @@
   display: flex;
   gap: 10px;
   align-items: flex-start;
-}
-
-.sigil {
-  width: 48px;
-  height: 48px;
-  flex: none;
 }
 
 .nameField {
@@ -520,7 +532,7 @@
   border: 0;
   border-bottom: 1px solid var(--rule-strong);
   background: transparent;
-  font: 400 24px/1.2 var(--display);
+  font: 400 var(--text-display)/1.2 var(--display);
   padding: 2px 0;
 }
 
@@ -530,7 +542,7 @@
 }
 
 .description {
-  font: 16px/1.5 var(--serif);
+  font: var(--text-lead)/1.5 var(--serif);
   display: grid;
   gap: 6px;
 }
@@ -555,7 +567,7 @@
 }
 
 .costs dt {
-  font-size: 11px;
+  font-size: var(--text-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-soft);
@@ -566,7 +578,7 @@
 }
 
 .number {
-  font: 500 20px/1.1 var(--mono);
+  font: 500 var(--text-heading)/1.1 var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -575,7 +587,7 @@
 }
 
 .of16 {
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--ink-faint);
   margin-left: 4px;
 }
@@ -614,13 +626,13 @@
 }
 
 .composureNote {
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--ink-faint);
 }
 
 .paradox {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--ink-soft);
 }
 
@@ -638,7 +650,7 @@
 
 .rows summary {
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--text-small);
   color: var(--ink-soft);
 }
 
@@ -646,7 +658,7 @@
   width: 100%;
   border-collapse: collapse;
   margin-top: 6px;
-  font-size: 13px;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -680,7 +692,7 @@
   padding: 0;
   display: grid;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 
 .issues li {
@@ -700,7 +712,7 @@
 
 .issueWhere {
   display: block;
-  font-size: 11px;
+  font-size: var(--text-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-soft);

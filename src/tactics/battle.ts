@@ -2,7 +2,7 @@ import { APOSTATE } from '../grammar/catalog';
 import type { Direction } from '../grid/coords';
 import type { GroundKind, Incantation, SourceId } from '../grammar/types';
 import { boardFromAscii } from './board';
-import type { AiTier, BattleState, IntentStyle, Team, Unit, UnitKind } from './types';
+import type { AiTier, BattleState, IntentStyle, RedactStyle, Team, Unit, UnitKind } from './types';
 
 export function createBattle(map: readonly string[], seed: string, elevation?: readonly string[]): BattleState {
   return {
@@ -15,6 +15,7 @@ export function createBattle(map: readonly string[], seed: string, elevation?: r
     nextPersistentId: 1,
     persistents: [],
     causes: {},
+    law: null,
   };
 }
 
@@ -37,7 +38,7 @@ export interface UnitSpec {
   readonly intentStyles?: Record<string, IntentStyle>;
   readonly facing?: Direction | null;
   readonly deathGround?: GroundKind | null;
-  readonly redacts?: boolean;
+  readonly redacts?: RedactStyle | null;
 }
 
 /** Add a unit. Unspecified stats default to the Apostate baseline. */
@@ -70,7 +71,7 @@ export function addUnit(state: BattleState, spec: UnitSpec): Unit {
     intentStyles: spec.intentStyles ?? {},
     facing: spec.facing ?? null,
     deathGround: spec.deathGround ?? null,
-    redacts: spec.redacts ?? false,
+    redacts: spec.redacts ?? null,
     redactions: [],
   };
   state.units.push(unit);

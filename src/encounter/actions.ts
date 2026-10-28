@@ -8,7 +8,8 @@ import { dealDamage, settleDeaths } from '../tactics/damage';
 import type { Coord } from '../tactics/events';
 import { hasStatus } from '../tactics/statuses';
 import { removeGround, setGround } from '../tactics/terrain';
-import type { Redaction } from '../tactics/types';
+import type { Redaction, Unit } from '../tactics/types';
+import { walkLinks } from '../grammar/types';
 import type { EncounterState } from './types';
 
 export type ActionRejection = 'dead' | 'no_ap' | 'frozen' | 'not_adjacent' | 'no_target' | 'used' | 'no_fixture' | 'out_of_reach';
@@ -108,10 +109,37 @@ export const REDACT_REACH = 5;
 export const REDACT_ROUNDS = 2;
 
 /**
- * Countermagic: strike out one glyph from a unit's grimoire for two rounds.
- * It takes the Source of the spell the target has leaned on most — the Canon
- * notices what you repeat.
+ * What `unit` would strike out of `target`'s grimoire, or `null` if there is
+ * nothing to take — including when that glyph is already struck out, so a
+ * redactor spends the lull fighting instead of re-channelling.
  */
+export function redactionFor(unit: Unit, target: Unit): Redaction | null {
+  const candidate = candidateRedaction(unit, target);
+  if (!candidate) return null;
+  return target.redactions.some((r) => r.family === candidate.family && r.id === candidate.id) ? null : candidate;
+}
+
+function candidateRedaction(unit: Unit, target: Unit): Redaction | null {
+  switch (unit.redacts) {
+    case null:
+      return null;
+    case 'favourite_source': {
+      // The Canon notices what you repeat.
+      const favourite = [...target.spells].sort((a, b) => b.casts - a.casts)[0];
+      const source = favourite?.incantation.primary.source;
+      return source ? { family: 'source', id: source, remaining: REDACT_ROUNDS, by: unit.id } : null;
+    }
+    case 'behaviors': {
+      const any = target.spells.some((s) => [s.incantation.primary, ...walkLinks(s.incantation).map((l) => l.link.clause)].some((c) => c.behaviors.length > 0));
+      return any ? { family: 'behavior', id: '*', remaining: REDACT_ROUNDS, by: unit.id } : null;
+    }
+  }
+}
+
+/** How a redaction reads in the log: a glyph name, or a whole family. */
+export const redactionLabel = (r: Pick<Redaction, 'family' | 'id'>): string => (r.id === '*' ? `every ${r.family}` : r.id);
+
+/** Countermagic: strike glyphs out of a unit's grimoire for two of its turns. */
 export function redact(ctx: Ctx, unitId: number, targetId: number): Result<Redaction, ActionRejection> {
   const who = actor(ctx, unitId);
   if (!who.ok) return who;
@@ -120,14 +148,12 @@ export function redact(ctx: Ctx, unitId: number, targetId: number): Result<Redac
   if (!target?.alive) return err<ActionRejection>('no_target');
   if (chebyshev(unit, target) > REDACT_REACH || !hasSight(ctx.state.board, unit, target)) return err<ActionRejection>('out_of_reach');
 
-  const favourite = [...target.spells].sort((a, b) => b.casts - a.casts)[0];
-  const source = favourite?.incantation.primary.source;
-  if (!source) return err<ActionRejection>('no_target');
+  const redaction = redactionFor(unit, target);
+  if (!redaction) return err<ActionRejection>('no_target');
 
   unit.ap -= 1;
-  const redaction: Redaction = { family: 'source', id: source, remaining: REDACT_ROUNDS, by: unit.id };
-  target.redactions = [...target.redactions.filter((r) => !(r.family === 'source' && r.id === source)), redaction];
-  ctx.emit({ kind: 'redacted', unit: target.id, by: unit.id, glyph: source, rounds: REDACT_ROUNDS });
+  target.redactions = [...target.redactions.filter((r) => !(r.family === redaction.family && r.id === redaction.id)), redaction];
+  ctx.emit({ kind: 'redacted', unit: target.id, by: unit.id, glyph: redactionLabel(redaction), rounds: REDACT_ROUNDS });
   return ok(redaction);
 }
 
@@ -137,7 +163,7 @@ export function liftOrphanedRedactions(ctx: Ctx): void {
     const orphaned = unit.redactions.filter((r) => !unitById(ctx.state, r.by)?.alive);
     if (orphaned.length === 0) continue;
     unit.redactions = unit.redactions.filter((r) => !orphaned.includes(r));
-    for (const r of orphaned) ctx.emit({ kind: 'redaction.lapsed', unit: unit.id, glyph: r.id });
+    for (const r of orphaned) ctx.emit({ kind: 'redaction.lapsed', unit: unit.id, glyph: redactionLabel(r) });
   }
 }
 
@@ -149,7 +175,7 @@ export function tickRedactions(ctx: Ctx): void {
     for (const r of unit.redactions) {
       r.remaining -= 1;
       if (r.remaining > 0) kept.push(r);
-      else ctx.emit({ kind: 'redaction.lapsed', unit: unit.id, glyph: r.id });
+      else ctx.emit({ kind: 'redaction.lapsed', unit: unit.id, glyph: redactionLabel(r) });
     }
     unit.redactions = kept;
   }

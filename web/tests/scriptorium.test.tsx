@@ -10,6 +10,8 @@ async function press(user: ReturnType<typeof userEvent.setup>, element: HTMLElem
 }
 
 const satchel = () => screen.getByRole('region', { name: 'Glyph satchel' });
+/** A description paragraph by its whole text, keyword buttons and all. */
+const said = (pattern: RegExp) => (_: string, el: Element | null) => el?.tagName === 'P' && pattern.test(el.textContent ?? '');
 const folio = () => screen.getByRole('region', { name: 'Folio' });
 const announcer = () => screen.getByTestId('announcer');
 
@@ -27,7 +29,7 @@ describe('Scriptorium', () => {
   it('opens on the first grimoire spell with its generated description and costs', () => {
     render(<Scriptorium />);
     expect(within(folio()).getByDisplayValue('Ember Bolt')).toBeInTheDocument();
-    expect(within(folio()).getByText(/The first unit struck takes 7 fire damage and begins Burning/)).toBeInTheDocument();
+    expect(within(folio()).getByText(said(/The first unit struck takes 7 fire damage and begins Burning/))).toBeInTheDocument();
     expect(within(folio()).getByText('Ready to prepare and cast.')).toBeInTheDocument();
   });
 
@@ -68,7 +70,7 @@ describe('Scriptorium', () => {
     await user.click(within(condition).getByRole('checkbox'));
 
     expect(within(folio()).getByPlaceholderText('Rime Shard of Splinters')).toBeInTheDocument();
-    expect(within(folio()).getByText(/if the target was already Frozen \(consuming it\)/)).toBeInTheDocument();
+    expect(within(folio()).getByText(said(/if the target was already Frozen \(consuming it\)/))).toBeInTheDocument();
     const costs = within(folio()).getByRole('group', { name: 'Cost' });
     expect(within(costs).getByText('8')).toBeInTheDocument();
     expect(within(costs).getByText('11')).toBeInTheDocument();

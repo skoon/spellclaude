@@ -13,9 +13,10 @@ src/grammar/     the spell language: 48-glyph catalog, validation, additive pric
                  generated descriptions and names, lint, the ten design spells
 src/tactics/     plain-data battle state: board, statuses, two-layer terrain chemistry
 src/resolution/  the resolver: six steps, Resolution Queue, Five Seals, casting, Paradox, rounds
-src/encounter/   tactical combat: enemy intents and AI, interrupts, the Drowned Archive roster, Encounter 1
-src/api/         the only surface the web client uses: editor model, cast preview, Testing Arena, encounters
-web/             Next.js client — the Scriptorium spell editor, Testing Arena and battle view
+src/encounter/   tactical combat: enemy intents and AI, interrupts, the Drowned Archive roster, Encounter 1, the tide
+src/expedition/  the run: Folio map, chambers and squads, objectives, loot, Codex and Insight, Post-Mortem, saves
+src/api/         the only surface the web client uses: editor model, cast preview, Testing Arena, encounters, expeditions
+web/             Next.js client — title screen, expedition, battle view, the Scriptorium editor and Testing Arena
 tests/v2/        engine tests for the above
 src/(everything else), tests/*.test.ts   v1 core, retiring after the M2 checkpoint
 ```

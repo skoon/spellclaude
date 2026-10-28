@@ -94,7 +94,8 @@ export type TacticsEvent =
   | { kind: 'intent.cancelled'; unit: number; reason: 'defeated' | 'frozen' | 'shocked' | 'lifted' | 'displaced'; detail: string }
   | { kind: 'intent.executed'; intent: Intent; outcome: 'resolved' | 'channel_started' | 'lost_target' | 'blocked' }
   | { kind: 'phase'; phase: 'player' | 'enemy'; round: number }
-  | { kind: 'encounter.ended'; outcome: 'victory' | 'defeat'; round: number };
+  | { kind: 'encounter.ended'; outcome: 'victory' | 'defeat'; round: number; reason: string }
+  | { kind: 'tide.rose'; row: number; nextRound: number | null };
 
 export type TacticsEventKind = TacticsEvent['kind'];
 

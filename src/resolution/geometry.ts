@@ -1,4 +1,4 @@
-import { chebyshev, directionTowards, DIRECTIONS_8, lineTiles, reflect, type Direction } from '../grid/coords';
+import { chebyshev, directionTowards, DIRECTIONS_8, reflect, type Direction } from '../grid/coords';
 import type { ClauseStats } from '../grammar/stats';
 import type { Clause } from '../grammar/types';
 import {
@@ -73,6 +73,36 @@ interface Trace {
   end: Coord;
   obstacle: Coord | null;
   lastUnit: Unit | null;
+}
+
+/**
+ * The tiles a thrown missile passes through on its way to `to`, one step at a
+ * time (Bresenham). Not the line-of-sight line, which also counts the tiles
+ * either side of an exact diagonal: a bolt flying corner to corner passes
+ * between those, it does not visit them.
+ */
+export function flightPath(from: Coord, to: Coord): Coord[] {
+  const out: Coord[] = [];
+  let x = from.x;
+  let y = from.y;
+  const dx = Math.abs(to.x - x);
+  const dy = -Math.abs(to.y - y);
+  const sx = to.x > x ? 1 : -1;
+  const sy = to.y > y ? 1 : -1;
+  let error = dx + dy;
+  while (x !== to.x || y !== to.y) {
+    const doubled = 2 * error;
+    if (doubled >= dy) {
+      error += dy;
+      x += sx;
+    }
+    if (doubled <= dx) {
+      error += dx;
+      y += sy;
+    }
+    out.push({ x, y });
+  }
+  return out;
 }
 
 function traceMissile(
@@ -237,7 +267,7 @@ export function deliver(ctx: Ctx, q: QueuedClause, clause: Clause, stats: Clause
 
   switch (clause.form) {
     case 'projectile': {
-      const aimed = lineTiles(origin, target).slice(1);
+      const aimed = flightPath(origin, target);
       const trace = traceMissile(ctx, t, q, origin, heading, aimed, stats.reach, potency, {
         pierce: has('pierce') ? 2 : 0,
         bounces: has('bounce') ? 2 : 0,

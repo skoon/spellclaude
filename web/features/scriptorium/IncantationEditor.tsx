@@ -18,7 +18,8 @@ import {
 import type { Dispatch } from 'react';
 import { useAnnounce } from '../announcer';
 import { glyphInfo, signed, type Family } from '@/lib/glyphs';
-import type { WorkshopAction } from '@/lib/workshop';
+import type { Edit, WorkshopAction } from '@/lib/workshop';
+import type { Feature } from '@engine/api';
 import { GlyphChip } from './GlyphChip';
 import styles from './scriptorium.module.css';
 
@@ -30,11 +31,15 @@ interface EditorProps {
   readonly spell: Incantation;
   readonly armed: Glyph | null;
   readonly dragging: Glyph | null;
-  readonly dispatch: Dispatch<WorkshopAction>;
+  readonly dispatch: Edit;
   readonly onFocusSlot: (path: ClausePath, family: Family) => void;
   readonly highlight: string | null;
   readonly onHighlight: (key: string | null) => void;
+  /** What Apprentice mode has revealed; `null` shows everything. A slot already holding a glyph always shows. */
+  readonly features: ReadonlySet<Feature> | null;
 }
+
+const shows = (props: EditorProps, feature: Feature): boolean => props.features === null || props.features.has(feature);
 
 export function IncantationEditor(props: EditorProps) {
   const { spell, dispatch } = props;
@@ -49,20 +54,22 @@ export function IncantationEditor(props: EditorProps) {
       <ol className={styles.clauseList}>
         <ClauseRow {...props} path={[]} clause={spell.primary} link={null} totalLinks={totalLinks} />
       </ol>
-      <button
-        type="button"
-        className={styles.addLink}
-        disabled={totalLinks >= LIMITS.linkedClauses}
-        onClick={() => {
-          dispatch({ type: 'add_link', parent: [] });
-          announce(`Added linked clause ${spell.links.length + 1}, triggered on impact.`);
-        }}
-      >
-        + Linked clause
-        <span className={styles.hintInline}>
-          {totalLinks}/{LIMITS.linkedClauses}
-        </span>
-      </button>
+      {shows(props, 'links') && (
+        <button
+          type="button"
+          className={styles.addLink}
+          disabled={totalLinks >= LIMITS.linkedClauses}
+          onClick={() => {
+            dispatch({ type: 'add_link', parent: [] });
+            announce(`Added linked clause ${spell.links.length + 1}, triggered on impact.`);
+          }}
+        >
+          + Linked clause
+          <span className={styles.hintInline}>
+            {totalLinks}/{LIMITS.linkedClauses}
+          </span>
+        </button>
+      )}
     </section>
   );
 }
@@ -154,7 +161,7 @@ function ClauseRow(props: RowProps) {
               </select>
             </label>
           )}
-          <ConditionEditor path={path} condition={link.condition} dispatch={dispatch} />
+          {(shows(props, 'conditions') || link.condition !== null) && <ConditionEditor path={path} condition={link.condition} dispatch={dispatch} />}
         </div>
       )}
 
@@ -165,26 +172,30 @@ function ClauseRow(props: RowProps) {
         </span>
         <Slot {...props} family="source" label="Source" filled={clause.source ? [{ family: 'source', id: clause.source }] : []} capacity={1} />
       </div>
-      <div className={styles.slotLine}>
-        <Slot
-          {...props}
-          family="behavior"
-          label="Behavior"
-          filled={clause.behaviors.map((id) => ({ family: 'behavior', id }))}
-          capacity={LIMITS.behaviorsPerClause}
-        />
-      </div>
-      <div className={styles.slotLine}>
-        <Slot
-          {...props}
-          family="inflection"
-          label="Inflection"
-          filled={clause.inflections.map((id) => ({ family: 'inflection', id }))}
-          capacity={LIMITS.inflectionsPerClause}
-        />
-      </div>
+      {(shows(props, 'behaviors') || clause.behaviors.length > 0) && (
+        <div className={styles.slotLine}>
+          <Slot
+            {...props}
+            family="behavior"
+            label="Behavior"
+            filled={clause.behaviors.map((id) => ({ family: 'behavior', id }))}
+            capacity={LIMITS.behaviorsPerClause}
+          />
+        </div>
+      )}
+      {(shows(props, 'inflections') || clause.inflections.length > 0) && (
+        <div className={styles.slotLine}>
+          <Slot
+            {...props}
+            family="inflection"
+            label="Inflection"
+            filled={clause.inflections.map((id) => ({ family: 'inflection', id }))}
+            capacity={LIMITS.inflectionsPerClause}
+          />
+        </div>
+      )}
 
-      {isLink && path.length < LIMITS.linkDepth && (
+      {isLink && path.length < LIMITS.linkDepth && shows(props, 'links') && (
         <button
           type="button"
           className={styles.addNested}
@@ -238,7 +249,7 @@ function Slot({ path, family, label, filled, capacity, spell, armed, dragging, d
       announce(result.reason ? `Can't place ${glyphInfo(glyph).name}: ${result.reason}` : `${glyphInfo(glyph).name} is already there.`);
       return;
     }
-    dispatch({ type: 'place', path, glyph });
+    if (!dispatch({ type: 'place', path, glyph })) return;
     announce(`Placed ${glyphInfo(glyph).name} on the ${where}: ${signed(result.diff.mana)} mana, ${signed(result.diff.instability)} instability.`);
   };
 

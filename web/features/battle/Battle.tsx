@@ -2,33 +2,57 @@
 
 import {
   STATUS_NAMES,
-  beginReadingRoom,
+  describeLaw,
   encounterCast,
-  encounterEndTurn,
-  encounterInteract,
-  encounterSteady,
-  encounterStride,
-  encounterStrike,
+  hintsFor,
+  type Hint,
   previewCast,
   reachable,
   spellStatuses,
   type BattleState,
   type Coord,
+  type EncounterAction,
   type EncounterState,
   type EncounterStep,
-  type Incantation,
   type Intent,
+  type SpellStatus,
   type Unit,
 } from '@engine/api';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Announcer, useAnnounce } from '../announcer';
-import { Board, CELL, moveCursor, type Highlight } from '../board/Board';
-import { narrate } from '@/lib/format';
+import { Board, moveCursor, type Highlight } from '../board/Board';
+import { usePlayback } from '../board/usePlayback';
+import { Sigil } from '../sigil/Sigil';
+import { TerrainLegend } from '../board/patterns';
+import { PageHeader } from '../shell/PageHeader';
+import shell from '../shell/shell.module.css';
+import { describeTile, narrate, reason } from '@/lib/format';
+import { spellKey } from '@/lib/telemetry';
+import { useTelemetry } from '../telemetry/Telemetry';
 import styles from './battle.module.css';
 
-interface BattleProps {
-  readonly grimoire: readonly Incantation[];
-  readonly onLeave: () => void;
+/** What the view needs back from an action: the new state, what happened, or why it was refused. */
+export interface BattleStep {
+  readonly state: EncounterState;
+  readonly events: EncounterStep['events'];
+  readonly rejection: string | null;
+}
+
+export interface BattleProps {
+  /** The fight as it stands when the view opens: a fresh one, or a saved one mid-way. */
+  readonly start: BattleStep;
+  /** Carry out one player action. Practice calls the encounter directly; an expedition routes it through the run. */
+  readonly act: (state: EncounterState, action: EncounterAction) => BattleStep;
+  /** Shown above the room's name, e.g. "Drowned Archive · Skirmish". */
+  readonly eyebrow: string;
+  /** Practice only: begin the same fight again. */
+  readonly restart?: () => BattleStep;
+  /** Practice only: leave for the Scriptorium. */
+  readonly onLeave?: () => void;
+  /** An expedition: move on once the outcome has been read. */
+  readonly onContinue?: () => void;
+  /** An expedition's id, when its play is measured for the playtest. */
+  readonly measured?: string;
 }
 
 export function Battle(props: BattleProps) {
@@ -46,31 +70,36 @@ interface LogLine {
   readonly text: string;
 }
 
-const REASONS: Readonly<Record<string, string>> = {
-  not_your_turn: 'not your turn',
-  not_enough_ap: 'not enough AP',
-  not_enough_mana: 'not enough mana',
-  on_cooldown: 'on cooldown',
-  invalid_spell: 'unfinished',
-  sealed: 'sealed',
-  redacted: 'redacted',
-  frozen: 'you are Frozen',
-  dead: 'you have fallen',
-};
-
-const reason = (r: string): string => REASONS[r] ?? r.replaceAll('_', ' ');
 const same = (a: Coord, b: Coord): boolean => a.x === b.x && a.y === b.y;
 const adjacent = (a: Coord, b: Coord): boolean => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) === 1;
 const unitAt = (battle: BattleState, c: Coord): Unit | undefined => battle.units.find((u) => u.alive && same(u, c));
 
+/** Why the fight ended, as the engine put it. */
+const endingOf = (events: BattleStep['events']): string | null => {
+  const ended = events.find((e) => e.kind === 'encounter.ended');
+  return ended?.kind === 'encounter.ended' ? ended.reason : null;
+};
+
 let nextLine = 0;
-const toLines = (state: EncounterState, events: EncounterStep['events']): LogLine[] =>
+const toLines = (state: EncounterState, events: BattleStep['events']): LogLine[] =>
   events.map((e) => narrate(state.battle, e)).filter((t): t is string => t !== null).map((text) => ({ id: nextLine++, text }));
 
-function Encounter({ grimoire, onLeave }: BattleProps) {
-  const [step, setStep] = useState<EncounterStep>(() => beginReadingRoom(grimoire));
+function Encounter({ start, act: perform, eyebrow, restart: begin, onLeave, onContinue, measured }: BattleProps) {
+  const [step, setStep] = useState<BattleStep>(start);
   const [log, setLog] = useState<LogLine[]>(() => toLines(step.state, step.events));
   const [mode, setMode] = useState<Mode>({ kind: 'look' });
+  const [ending, setEnding] = useState<string | null>(() => endingOf(start.events));
+  // Each kind of hint once per fight, newest first.
+  const [hints, setHints] = useState<readonly Hint[]>([]);
+  const measure = useTelemetry();
+  const playback = usePlayback();
+  // Tactical View (GAME_DESIGN.md §5.2): flat icons and arrows, no animation. A toggle, not "hold Tab":
+  // Tab is how keyboard users move between controls.
+  const [tactical, setTactical] = useState(false);
+  // "Did the spell do what you expected?" — asked after the first cast of each spell in a fight.
+  const [question, setQuestion] = useState<string | null>(null);
+  const asked = useRef(new Set<string>());
+  const turnStarted = useRef(Date.now());
   const encounter = step.state;
   const battle = encounter.battle;
   const me = battle.units.find((u) => u.id === encounter.player)!;
@@ -93,6 +122,11 @@ function Encounter({ grimoire, onLeave }: BattleProps) {
   const routes = useMemo(() => (mode.kind === 'stride' && myTurn ? reachable(battle, me) : null), [mode.kind, myTurn, battle, me]);
   const castPreview = useMemo(() => (mode.kind === 'cast' ? previewCast(battle, me.id, mode.slot, cursor) : null), [mode, battle, me.id, cursor]);
   const fixtureAtCursor = encounter.fixtures.find((f) => same(f, cursor));
+  // What the cast would do to the ground: the half of a spell the unit list can't show.
+  const terrainChanges = useMemo(
+    () => (castPreview?.ok ? castPreview.events.filter((e) => e.kind === 'terrain.reacted').map((e) => narrate(battle, e)).filter((l): l is string => l !== null) : []),
+    [castPreview, battle],
+  );
 
   // What a cast here would do to the enemies' plans: redirected, cancelled or unchanged.
   const intentShifts = useMemo(() => {
@@ -108,18 +142,24 @@ function Encounter({ grimoire, onLeave }: BattleProps) {
     });
   }, [mode, castPreview, encounter, cursor, battle.units]);
 
-  const apply = (next: EncounterStep, success: string) => {
+  const apply = (next: BattleStep, success: string) => {
     if (next.rejection) {
       announce(`Can't do that: ${reason(next.rejection)}.`);
       return;
     }
+    if (!tactical) playback.play(next.events, encounter.battle, next.state.battle);
     setStep(next);
     setLog((lines) => [...lines, ...toLines(next.state, next.events)]);
+    setEnding((current) => endingOf(next.events) ?? current);
     setMode({ kind: 'look' });
-    announce(success);
+    setQuestion(null);
+    const fresh = hintsFor(next.state, next.events).filter((h) => !hints.some((seen) => seen.id === h.id));
+    if (fresh.length > 0) setHints((current) => [...fresh, ...current]);
+    announce([success, ...fresh.map((h) => h.text)].filter(Boolean).join(' '));
   };
 
   const act = (target: Coord) => {
+    playback.finish();
     setCursor(target);
     if (!myTurn) return;
     switch (mode.kind) {
@@ -128,42 +168,62 @@ function Encounter({ grimoire, onLeave }: BattleProps) {
       case 'stride': {
         const path = routes?.get(`${target.x},${target.y}`);
         if (!path) return announce(`Can't reach (${target.x}, ${target.y}) this Stride.`);
-        return apply(encounterStride(encounter, path), `Moved to (${target.x}, ${target.y}).`);
+        return apply(perform(encounter, { kind: 'stride', path }), `Moved to (${target.x}, ${target.y}).`);
       }
       case 'cast': {
         const spell = spells.find((s) => s.slot === mode.slot)!;
-        const next = encounterCast(encounter, mode.slot, target);
+        const next = perform(encounter, { kind: 'cast', slot: mode.slot, target });
         const dealt = next.events.reduce((sum, e) => sum + (e.kind === 'damage' && e.unit !== me.id ? e.amount : 0), 0);
-        return apply(next, `Cast ${spell.name} at (${target.x}, ${target.y}): ${dealt} damage dealt.`);
+        apply(next, `Cast ${spell.name} at (${target.x}, ${target.y}): ${dealt} damage dealt.`);
+        if (!next.rejection && measured) {
+          const written = me.spells.find((s) => s.id === mode.slot)!.incantation;
+          measure({ kind: 'cast', run: measured, spell: spellKey(written), name: spell.name });
+          if (!asked.current.has(spell.name) && !next.state.outcome) {
+            asked.current.add(spell.name);
+            setQuestion(spell.name);
+          }
+        }
+        return;
       }
       case 'strike':
-        return apply(encounterStrike(encounter, target), `Struck at (${target.x}, ${target.y}).`);
+        return apply(perform(encounter, { kind: 'strike', target }), `Struck at (${target.x}, ${target.y}).`);
       case 'interact': {
         const fixture = encounter.fixtures.find((f) => same(f, target));
         if (!fixture) return announce('Nothing to use there.');
-        return apply(encounterInteract(encounter, fixture.id), `Used the ${fixture.label}.`);
+        return apply(perform(encounter, { kind: 'interact', fixture: fixture.id }), `Used the ${fixture.label}.`);
       }
     }
   };
 
   const endTurn = () => {
-    const next = encounterEndTurn(encounter);
+    const next = perform(encounter, { kind: 'end_turn' });
     if (next.rejection) return announce(`Can't end the turn: ${reason(next.rejection)}.`);
+    if (measured) measure({ kind: 'turn', run: measured, ms: Date.now() - turnStarted.current });
+    turnStarted.current = Date.now();
     const hurt = next.events.reduce((sum, e) => sum + (e.kind === 'damage' && e.unit === me.id ? e.amount : 0), 0);
     apply(next, next.state.outcome ? '' : `Enemy turn over: you took ${hurt}. Round ${next.state.battle.round}, ${next.state.intents.length} intents revealed.`);
   };
 
-  const steady = () => apply(encounterSteady(encounter), 'Steadied.');
+  const steady = () => apply(perform(encounter, { kind: 'steady' }), 'Steadied.');
 
   const restart = () => {
+    if (!begin) return;
     dialog.current?.close();
-    const fresh = beginReadingRoom(grimoire);
+    const fresh = begin();
     setStep(fresh);
     setLog(toLines(fresh.state, fresh.events));
+    setEnding(null);
+    setHints([]);
     setMode({ kind: 'look' });
     const player = fresh.state.battle.units.find((u) => u.id === fresh.state.player)!;
     setCursor({ x: player.x, y: player.y });
-    announce('The Reading Room floods again.');
+    announce(`${fresh.state.name}: the fight begins again.`);
+  };
+
+  const toggleTactical = () => {
+    playback.finish();
+    announce(tactical ? 'Tactical View off.' : 'Tactical View: flat marks, intent arrows and numbers.');
+    setTactical(!tactical);
   };
 
   const choose = (next: Mode) => {
@@ -172,11 +232,13 @@ function Encounter({ grimoire, onLeave }: BattleProps) {
     announce(next.kind === 'look' ? 'Looking.' : `${label}: choose a tile.`);
   };
 
-  const onBoardKey = (event: KeyboardEvent<SVGSVGElement>) => {
+  const onBoardKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    playback.finish();
     const moved = moveCursor(event, cursor, battle);
     if (moved) {
       event.preventDefault();
       setCursor(moved);
+      announce(`(${moved.x}, ${moved.y}): ${describeTile(battle, moved)}.`);
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       act(cursor);
@@ -187,15 +249,25 @@ function Encounter({ grimoire, onLeave }: BattleProps) {
     if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.toLowerCase();
     const slot = /^[1-9]$/.test(key) ? spells[Number(key) - 1] : undefined;
-    if (key === 'escape') choose({ kind: 'look' });
-    else if (key === 'm') choose({ kind: 'stride' });
-    else if (key === 's') choose({ kind: 'strike' });
-    else if (key === 'i') choose({ kind: 'interact' });
-    else if (key === 't') steady();
-    else if (key === 'e') endTurn();
-    else if (slot && slot.unavailable === null) choose({ kind: 'cast', slot: slot.slot });
-    else return;
+    const run = shortcutFor(key, slot);
+    // Only a shortcut cuts an animation short: Enter on the board bubbles here
+    // right after starting one.
+    if (!run) return;
     event.preventDefault();
+    playback.finish();
+    run();
+  };
+
+  const shortcutFor = (key: string, slot: SpellStatus | undefined): (() => void) | null => {
+    if (key === 'v') return toggleTactical;
+    if (key === 'escape') return () => choose({ kind: 'look' });
+    if (key === 'm') return () => choose({ kind: 'stride' });
+    if (key === 's') return () => choose({ kind: 'strike' });
+    if (key === 'i') return () => choose({ kind: 'interact' });
+    if (key === 't') return steady;
+    if (key === 'e') return endTurn;
+    if (slot && slot.unavailable === null) return () => choose({ kind: 'cast', slot: slot.slot });
+    return null;
   };
 
   const highlights: Highlight[] = [
@@ -211,54 +283,70 @@ function Encounter({ grimoire, onLeave }: BattleProps) {
 
   return (
     <section className={styles.battle} aria-labelledby="battle-title" onKeyDown={onShortcut}>
-      <header className={styles.header}>
-        <div>
-          <p className={styles.eyebrow}>Drowned Archive · Skirmish</p>
-          <h1 id="battle-title" className={styles.title} ref={heading} tabIndex={-1}>
-            {encounter.name}
-          </h1>
-          <p className={styles.objective}>{encounter.objective}</p>
-        </div>
-        <p className={styles.phase} aria-live="off">
-          Round {battle.round} · {encounter.phase === 'player' ? 'Your turn' : encounter.phase === 'enemy' ? 'Enemy turn' : 'Over'}
-        </p>
-        <button type="button" className={styles.leave} onClick={onLeave}>
-          Back to the Scriptorium
-        </button>
-      </header>
+      <PageHeader
+        eyebrow={eyebrow}
+        title={encounter.name}
+        titleId="battle-title"
+        headingRef={heading}
+        actions={
+          <>
+            <p className={styles.phase} aria-live="off">
+              Round {battle.round} · {encounter.phase === 'player' ? 'Your turn' : encounter.phase === 'enemy' ? 'Enemy turn' : 'Over'}
+            </p>
+            {onLeave && (
+              <button type="button" className={shell.button} onClick={onLeave}>
+                Back to the Scriptorium
+              </button>
+            )}
+          </>
+        }
+      >
+        <p className={styles.objective}>{encounter.objective}</p>
+        {battle.law && <p className={styles.law}>Regional Law · {describeLaw(battle.law)}</p>}
+        {encounter.lesson && <p className={styles.lesson}>{encounter.lesson}</p>}
+        {encounter.tide && encounter.tide.rows.length > 0 && (
+          <p className={styles.tide}>
+            The tide rises at the start of round {encounter.tide.nextRound}, flooding row {encounter.tide.rows[0]}.
+          </p>
+        )}
+      </PageHeader>
 
       <div className={styles.layout}>
         <div className={styles.field}>
           <Board
             battle={battle}
             cursor={cursor}
-            label={`Battle board. Cursor at (${cursor.x}, ${cursor.y}). Arrow keys move; Enter acts. Mode: ${mode.kind}.`}
+            label={`Battle board. Cursor at (${cursor.x}, ${cursor.y}): ${describeTile(battle, cursor)}. Arrow keys move; Enter acts. Mode: ${mode.kind}.`}
             onHover={setCursor}
             onSelect={act}
             onKey={onBoardKey}
             highlights={highlights}
             forecasts={castPreview?.ok ? castPreview.units : []}
             active={mode.kind !== 'look' && myTurn}
-          >
-            <IntentMarks battle={battle} intents={encounter.intents} />
-            {encounter.fixtures.map((f) => (
-              <text key={f.id} x={f.x * CELL + CELL / 2} y={f.y * CELL + CELL / 2 + 6} textAnchor="middle" fontSize="16" fontFamily="var(--display)" fill="var(--amber)" opacity={f.used ? 0.35 : 1} pointerEvents="none">
-                {f.kind === 'lever' ? '⅄' : '♨'}
-                <title>{`${f.label}${f.used ? ' (used)' : ''}`}</title>
-              </text>
-            ))}
-            {strideRoute && (
-              <polyline
-                points={[me, ...strideRoute].map((c) => `${c.x * CELL + CELL / 2},${c.y * CELL + CELL / 2}`).join(' ')}
-                fill="none"
-                stroke="var(--ok)"
-                strokeWidth={3}
-                strokeDasharray="1 5"
-                strokeLinecap="round"
-                pointerEvents="none"
-              />
+            intents={encounter.intents}
+            fixtures={encounter.fixtures}
+            path={strideRoute ?? null}
+            tactical={tactical}
+            frame={tactical ? null : playback.frame}
+          />
+
+          <div className={styles.viewBar} role="group" aria-label="View">
+            <button type="button" aria-pressed={tactical} onClick={toggleTactical}>
+              Tactical View <kbd>V</kbd>
+            </button>
+            {playback.playing && (
+              <>
+                <button type="button" onClick={playback.finish}>
+                  Skip animation
+                </button>
+                <button type="button" aria-pressed={playback.fast} onClick={() => playback.setFast(!playback.fast)}>
+                  Faster
+                </button>
+              </>
             )}
-          </Board>
+          </div>
+
+          <TerrainLegend battle={battle} />
 
           <ActionBar
             me={me}
@@ -275,7 +363,10 @@ function Encounter({ grimoire, onLeave }: BattleProps) {
             {mode.kind === 'cast' && castPreview && !castPreview.ok && <p data-refused>Can't cast at ({cursor.x}, {cursor.y}): {reason(castPreview.reason)}.</p>}
             {mode.kind === 'cast' && castPreview?.ok && (
               <>
-                {castPreview.units.length === 0 && <p>Hits no one.</p>}
+                {castPreview.units.length === 0 && terrainChanges.length === 0 && <p>Hits no one, and changes nothing on the ground.</p>}
+                {terrainChanges.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
                 <ul>
                   {castPreview.units.map((u) => (
                     <li key={u.unit} data-friendly={u.friendly || undefined}>
@@ -294,6 +385,24 @@ function Encounter({ grimoire, onLeave }: BattleProps) {
                   </p>
                 ))}
               </>
+            )}
+            {question && (
+              <div className={styles.question} role="group" aria-label="Playtest question">
+                <p>Did {question} do what you expected?</p>
+                {[true, false].map((yes) => (
+                  <button
+                    key={String(yes)}
+                    type="button"
+                    onClick={() => {
+                      if (measured) measure({ kind: 'expected', run: measured, name: question, yes });
+                      setQuestion(null);
+                      announce('Thanks.');
+                    }}
+                  >
+                    {yes ? 'Yes' : 'No'}
+                  </button>
+                ))}
+              </div>
             )}
             {mode.kind === 'interact' && fixtureAtCursor && <p>{fixtureAtCursor.kind === 'lever' ? 'Close the sluice: drains the flooded channel.' : 'Tip the brazier: ignites the ink around it.'}</p>}
           </div>
@@ -318,6 +427,19 @@ function Encounter({ grimoire, onLeave }: BattleProps) {
             )}
           </section>
 
+          {hints.length > 0 && (
+            <section aria-labelledby="hints-title" className={styles.hints}>
+              <h2 id="hints-title" className={styles.panelTitle}>
+                In the margin
+              </h2>
+              <ul>
+                {hints.map((h) => (
+                  <li key={h.id}>{h.text}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <Inspector unit={inspected} intent={encounter.intents.find((i) => i.unit === inspected.id)} isPlayer={inspected.id === me.id} />
 
           <section aria-labelledby="log-title">
@@ -336,21 +458,40 @@ function Encounter({ grimoire, onLeave }: BattleProps) {
       </div>
 
       <dialog ref={dialog} className={styles.outcome} aria-labelledby="outcome-title">
-        <h2 id="outcome-title">{encounter.outcome === 'victory' ? 'The Reading Room is quiet' : 'The Apostate falls'}</h2>
-        <p>{encounter.outcome === 'victory' ? `Every enemy routed in ${battle.round} rounds, with ${me.hp} of ${me.maxHp} HP left.` : `Defeated in round ${battle.round}. The log shows what hit you.`}</p>
+        <h2 id="outcome-title">{encounter.outcome === 'victory' ? `${encounter.name} falls quiet` : (ending?.replace(/\.$/, '') ?? 'Defeat')}</h2>
+        <p>
+          {encounter.outcome === 'victory'
+            ? `${ending ?? 'Victory.'} ${me.hp} of ${me.maxHp} HP left after ${battle.round} rounds.`
+            : `Defeated in round ${battle.round}. ${onContinue ? 'The Post-Mortem shows what killed you.' : 'The log shows what hit you.'}`}
+        </p>
         <div className={styles.outcomeActions}>
-          <button type="button" onClick={restart}>
-            Fight again
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              dialog.current?.close();
-              onLeave();
-            }}
-          >
-            Back to the Scriptorium
-          </button>
+          {onContinue && (
+            <button
+              type="button"
+              onClick={() => {
+                dialog.current?.close();
+                onContinue();
+              }}
+            >
+              Continue
+            </button>
+          )}
+          {begin && (
+            <button type="button" onClick={restart}>
+              Fight again
+            </button>
+          )}
+          {onLeave && (
+            <button
+              type="button"
+              onClick={() => {
+                dialog.current?.close();
+                onLeave();
+              }}
+            >
+              Back to the Scriptorium
+            </button>
+          )}
         </div>
       </dialog>
     </section>
@@ -366,35 +507,6 @@ function neighbours(battle: BattleState, me: Unit): Coord[] {
     }
   }
   return out;
-}
-
-/** Numbered badges on each enemy, with an approach line and a channel or lock-on mark. */
-function IntentMarks({ battle, intents }: { battle: BattleState; intents: readonly Intent[] }) {
-  return (
-    <g pointerEvents="none" aria-hidden="true">
-      {intents.map((intent) => {
-        const unit = battle.units.find((u) => u.id === intent.unit)!;
-        const from = { x: unit.x * CELL + CELL / 2, y: unit.y * CELL + CELL / 2 };
-        const mark = intent.kind === 'channel' || intent.kind === 'redact' ? (intent.channelStarted ? '⧗!' : '⧗') : intent.kind === 'lock_on' ? '⌖' : '';
-        return (
-          <g key={intent.unit}>
-            {intent.moveTo && (
-              <line x1={from.x} y1={from.y} x2={intent.moveTo.x * CELL + CELL / 2} y2={intent.moveTo.y * CELL + CELL / 2} stroke="var(--rubric)" strokeWidth={2} strokeDasharray="3 4" opacity={0.7} />
-            )}
-            <circle cx={unit.x * CELL + 9} cy={unit.y * CELL + 9} r={8} fill="var(--rubric)" />
-            <text x={unit.x * CELL + 9} y={unit.y * CELL + 12.5} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--surface)" fontFamily="var(--sans)">
-              {intent.order}
-            </text>
-            {mark && (
-              <text x={unit.x * CELL + CELL - 4} y={unit.y * CELL + 12} textAnchor="end" fontSize="11" fill="var(--rubric)">
-                {mark}
-              </text>
-            )}
-          </g>
-        );
-      })}
-    </g>
-  );
 }
 
 interface ActionBarProps {
@@ -454,6 +566,9 @@ function ActionBar({ me, mode, spells, myTurn, canInteract, onMode, onSteady, on
                 disabled={spell.unavailable !== null}
                 onClick={() => onMode(pressed ? { kind: 'look' } : { kind: 'cast', slot: spell.slot })}
               >
+                <span className={styles.spellSigil}>
+                  <Sigil spell={spell.incantation} size={30} />
+                </span>
                 <span className={styles.spellName}>
                   <kbd>{index + 1}</kbd> {spell.name}
                 </span>

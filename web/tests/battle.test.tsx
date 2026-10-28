@@ -1,7 +1,7 @@
-import { SLICE_SPELLS } from '@engine/api';
+import { SLICE_SPELLS, beginReadingRoom, encounterAct } from '@engine/api';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/features/app/App';
 import { Battle } from '@/features/battle/Battle';
 
@@ -14,7 +14,8 @@ const grimoire = () => screen.getByRole('list', { name: 'Grimoire' });
 function setup() {
   const user = userEvent.setup();
   const onLeave = vi.fn();
-  render(<Battle grimoire={SLICE_SPELLS} onLeave={onLeave} />);
+  const begin = () => beginReadingRoom(SLICE_SPELLS);
+  render(<Battle start={begin()} act={encounterAct} eyebrow="Practice · The Reading Room" restart={begin} onLeave={onLeave} />);
   board().focus();
   return { user, onLeave };
 }
@@ -95,9 +96,12 @@ describe('Battle', () => {
 });
 
 describe('App', () => {
-  it('takes the grimoire into battle and returns to the Scriptorium as it was left', async () => {
+  beforeEach(() => localStorage.clear());
+
+  it('practice: takes the grimoire into battle and returns to the Scriptorium as it was left', async () => {
     const user = userEvent.setup();
     render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Practice: the Scriptorium and the Reading Room' }));
     const name = screen.getByDisplayValue('Ember Bolt');
     await user.clear(name);
     await user.type(name, 'Kindling');
@@ -111,5 +115,64 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: 'The Reading Room Floods' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Write a spell' })).toBeInTheDocument();
     expect(screen.getByDisplayValue('Kindling')).toBeInTheDocument();
+  });
+});
+
+describe('Battle view controls', () => {
+  const announcer = () => screen.getByTestId('announcer');
+  const skip = () => screen.queryByRole('button', { name: 'Skip animation' });
+  const castAtInkling = '1{ArrowDown}{ArrowDown}{ArrowDown}{Enter}';
+
+  it('toggles Tactical View with its button or V, and says so', async () => {
+    const { user } = setup();
+    const toggle = screen.getByRole('button', { name: /Tactical View/ });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    await user.keyboard('v');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(announcer()).toHaveTextContent('Tactical View: flat marks, intent arrows and numbers.');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(announcer()).toHaveTextContent('Tactical View off.');
+  });
+
+  it('animates an action with controls to skip it or speed it up', async () => {
+    const { user } = setup();
+    expect(skip()).toBeNull();
+
+    await user.keyboard(castAtInkling);
+    expect(skip()).toBeInTheDocument();
+    const faster = screen.getByRole('button', { name: 'Faster' });
+    await user.click(faster);
+    expect(faster).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(skip()!);
+    expect(skip()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Faster' })).toBeNull();
+  });
+
+  it('ends an animation at the next shortcut or board key', async () => {
+    const { user } = setup();
+    await user.keyboard(castAtInkling);
+    expect(skip()).toBeInTheDocument();
+    await user.keyboard('m');
+    expect(skip()).toBeNull();
+
+    await user.keyboard('{Escape}');
+    board().focus();
+    await user.keyboard('1{Enter}');
+    expect(skip()).toBeInTheDocument();
+    await user.keyboard('{ArrowLeft}');
+    expect(skip()).toBeNull();
+  });
+
+  it('does not animate in Tactical View', async () => {
+    const { user } = setup();
+    await user.keyboard('v');
+    board().focus();
+    await user.keyboard(castAtInkling);
+    expect(within(log()).getByText('Inkling is destroyed.')).toBeInTheDocument();
+    expect(skip()).toBeNull();
   });
 });

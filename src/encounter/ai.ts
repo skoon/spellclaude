@@ -6,7 +6,7 @@ import { hasSight, key, livingUnits, tileAt, unitById } from '../tactics/board';
 import type { Coord } from '../tactics/events';
 import { hasStatus } from '../tactics/statuses';
 import type { BattleState, Unit } from '../tactics/types';
-import { REDACT_REACH } from './actions';
+import { REDACT_REACH, redactionFor } from './actions';
 import { reachable } from './paths';
 import type { Intent, IntentKind } from './types';
 
@@ -182,7 +182,7 @@ function planCunning(state: BattleState, unit: Unit, claims: Claims): Option {
         const option = basicOption(unit, at, path, foe);
         consider({ ...option, score: damageValue(foe, unit.strike) - hazard });
       }
-      if (unit.redacts && chebyshev(from, foe) <= REDACT_REACH && hasSight(state.board, from, foe) && foe.spells.length > 0) {
+      if (redactionFor(unit, foe) && chebyshev(from, foe) <= REDACT_REACH && hasSight(state.board, from, foe)) {
         consider({ kind: 'redact', slot: null, moveTo: at, path, target: null, lockOn: foe.id, affected: [{ x: foe.x, y: foe.y }], estimatedDamage: 0, score: REDACT_VALUE - hazard, setups: [] });
       }
     }

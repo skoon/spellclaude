@@ -1,3 +1,4 @@
+import { CONDUCTIVE_STACKS } from '../grammar/law';
 import { clause } from '../grammar/spells';
 import type { Incantation } from '../grammar/types';
 import { addUnit, createBattle } from '../tactics/battle';
@@ -59,7 +60,33 @@ export function addArchivistSentinel(state: BattleState, at: Placement): Unit {
 
 /** Its only trick is Redact (see `actions.ts`), which it channels over two turns. */
 export function addBoundTome(state: BattleState, at: Placement): Unit {
-  return addUnit(state, { ...ENEMY_POOLS, ...at, name: 'Bound Tome', glyph: 't', team: 'hostile', maxHp: 10, strike: 2, ai: 'cunning', redacts: true });
+  return addUnit(state, { ...ENEMY_POOLS, ...at, name: 'Bound Tome', glyph: 't', team: 'hostile', maxHp: 10, strike: 2, ai: 'cunning', redacts: 'favourite_source' });
+}
+
+/** The Warden's push: shove you off your high ground and into the rising water. */
+export const UNDERTOW: Incantation = { name: 'Undertow', primary: clause('wave', 'water', [], ['forceful']), links: [] };
+/** A lightning beam — ruinous to anyone standing in the flood. */
+export const INDEX_BEAM: Incantation = { name: 'Index Beam', primary: clause('beam', 'lightning'), links: [] };
+
+/**
+ * The Drowned Lexicon, Warden of the Archive. It redacts every Behavior at once,
+ * and its room floods on a clock (see `tide.ts`), which makes its beam worse
+ * each round you spend below the water line.
+ */
+export function addDrownedLexicon(state: BattleState, at: Placement): Unit {
+  return addUnit(state, {
+    ...ENEMY_POOLS,
+    ...at,
+    name: 'Drowned Lexicon',
+    glyph: 'L',
+    team: 'hostile',
+    maxHp: 36,
+    strike: 3,
+    apMax: 3,
+    ai: 'cunning',
+    spells: [UNDERTOW, INDEX_BEAM],
+    redacts: 'behaviors',
+  });
 }
 
 export const READING_ROOM_MAP = [
@@ -94,6 +121,7 @@ export const CHANNEL_TILES = [3, 4, 5, 6, 7, 8].flatMap((y) => [{ x: 7, y }, { x
 /** Encounter 1 · The Reading Room Floods (GAME_DESIGN.md §7). */
 export function readingRoomFloods(grimoire: readonly Incantation[], seed = 'reading-room'): EncounterState {
   const battle = createBattle(READING_ROOM_MAP, seed, READING_ROOM_ELEVATION);
+  battle.law = CONDUCTIVE_STACKS;
   const player = addUnit(battle, { name: 'Apostate', glyph: '@', team: 'player', x: 3, y: 5, spells: grimoire });
 
   addTideAcolyte(battle, { x: 10, y: 4 });
@@ -110,6 +138,8 @@ export function readingRoomFloods(grimoire: readonly Incantation[], seed = 'read
     id: 'reading-room-floods',
     name: 'The Reading Room Floods',
     objective: 'Rout: defeat every enemy.',
+    goal: { kind: 'rout' },
+    tide: null,
     battle,
     player: player.id,
     intents: [],

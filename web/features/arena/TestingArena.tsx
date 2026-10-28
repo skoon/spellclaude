@@ -21,6 +21,8 @@ import {
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useAnnounce } from '../announcer';
 import { Board, moveCursor } from '../board/Board';
+import { TerrainLegend } from '../board/patterns';
+import { describeTile } from '@/lib/format';
 import { narrate } from '@/lib/format';
 import styles from './arena.module.css';
 
@@ -85,11 +87,12 @@ export function TestingArena({ spell, castable, spellName }: ArenaProps) {
     announce(`Round ${result.state.round} begins.`);
   };
 
-  const onBoardKey = (event: KeyboardEvent<SVGSVGElement>) => {
+  const onBoardKey = (event: KeyboardEvent<HTMLDivElement>) => {
     const moved = moveCursor(event, cursor, battle);
     if (moved) {
       event.preventDefault();
       setCursor(moved);
+      announce(`(${moved.x}, ${moved.y}): ${describeTile(battle, moved)}.`);
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       cast(cursor);
@@ -129,7 +132,7 @@ export function TestingArena({ spell, castable, spellName }: ArenaProps) {
           <Board
             battle={battle}
             cursor={cursor}
-            label={`Arena board. Target (${cursor.x}, ${cursor.y}). Arrow keys move the target; Enter casts ${spellName}.`}
+            label={`Arena board. Target (${cursor.x}, ${cursor.y}): ${describeTile(battle, cursor)}. Arrow keys move the target; Enter casts ${spellName}.`}
             onHover={setCursor}
             onSelect={cast}
             onKey={onBoardKey}
@@ -137,6 +140,7 @@ export function TestingArena({ spell, castable, spellName }: ArenaProps) {
             forecasts={preview?.ok ? preview.units : []}
             active={castable}
           />
+          <TerrainLegend battle={battle} />
           <Forecast battle={battle} preview={preview} castable={castable} cursor={cursor} />
         </div>
 

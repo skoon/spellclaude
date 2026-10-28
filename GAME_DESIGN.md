@@ -555,7 +555,7 @@ An expedition crosses **three Folios** — regions where a fragment of the Canon
 | **Merchant** | 8 | Buy and sell glyphs and Tomes for Ink. |
 | **Warden** | end | The Folio's boss. +1 grimoire slot, a Tome, 30 Ink. |
 
-Map rules, checked on generation: edges never cross; every path reaches a Scriptorium within 3 layers; no path has more than one Merchant; Elites never appear back-to-back.
+Map rules, checked on generation: edges never cross; along every path you are never more than 3 layers from the last Scriptorium (or the entry) to the next one (or the Warden); no path has more than one Merchant; Elites never appear on layer 1 or back-to-back. A seed that breaks a rule is regenerated, so every seed still yields one map.
 
 #### Dangerous Experiments
 
@@ -573,7 +573,7 @@ Fuse two glyphs of the same family into a **Mutant glyph** that combines both �
 |---|---|---|
 | **Grimoire slots** | 4 → 5 → 6 prepared spells | you will always own more good spells than you can take |
 | **Glyphs** | each can sit in only one spell | one Chain glyph, three spells that want it |
-| **Satchel** | 12 loose glyphs | excess must be sold or dismantled into Ink |
+| **Satchel** | 12 loose glyphs | excess must be sold or dismantled into Ink (3 Ink a glyph) |
 | **Ink** | currency: buy, fuse, transcribe | ~25 per Folio after typical spending |
 | **Health** | persists across a Folio | healing is limited to Scriptoriums and your own Life spells |
 
@@ -581,7 +581,7 @@ Mana and Flux reset every encounter, so *within* a fight you are encouraged to u
 
 ### 4.3 Folios
 
-Each Folio has its own terrain palette, enemy families, a **Regional Law** that nudges costs (never forbids anything), and a native glyph pool.
+Each Folio has its own terrain palette, enemy families, a **Regional Law** that nudges costs (never forbids anything), and a native glyph pool. A law's cost change applies once per spell that uses the named Source, however many of its clauses do, and appears as its own cost row; the Testing Arena has no law.
 
 | Folio | Terrain | Enemies | Regional Law | Native glyphs |
 |---|---|---|---|---|
@@ -589,6 +589,10 @@ Each Folio has its own terrain palette, enemy families, a **Regional Law** that 
 | **The Glass Observatory** | Glass panes, rotating orrery rings, pools of darkness | Shade Stalkers, Lens Turrets, the Gnomon Warden · *Warden:* the Stopped Hour | **Refraction** — beams bend off glass. Light and Shadow terrain lasts twice as long; Time −1 instability. | Light, Shadow, Time · Bounce · After Delay |
 | **The Gravewell Foundry** | Chasms, chain bridges, conveyor belts, slag channels | Bellows Imps, Forge Wardens, Slag Colossus · *Warden:* the Anvil Saint | **Heavy Air** — displacement +1 tile (applied after all other modifiers), falls deal double. | Gravity, Stone, Fire · Orbit · On Taking Damage |
 | *The Unwritten Margin* *(roadmap)* | Blank space | Errata — living contradictions | **Mutable** — a different law each encounter | Life, Wind, Frost · Return · On Movement |
+
+#### The Drowned Lexicon
+
+The Archive's Warden fights in the **Drowned Nave**, a room whose water rises on a clock: every other round, starting in round 2, the next row from the bottom floods, and only the raised dais in the corner stays dry. The Lexicon (36 HP, 3 AP) pushes you off high ground with *Undertow* (Wave of Water, Forceful) and fires *Index Beam* (Beam of Lightning), which conducts through every flooded row. Its countermagic is bigger than a Bound Tome's: it redacts **every Behavior at once** for your next two turns — but only when you have one to lose. A sluice lever on the dais drains the flooded rows, and a brazier sits beside an ink slick the tide has not reached yet. Two Inklings and a Tide Acolyte escort it.
 
 ### 4.4 Procedural generation
 
@@ -603,6 +607,8 @@ Encounter = Chamber template     hand-built 10×10–12×12 layout with sockets
           + Seed
 ```
 
+Objectives in the slice are **Rout** (defeat every enemy), **Survive** (be standing when round 4 ends; the squad gets +4 threat) and **Protect** (a Reliquary ward must live while you rout the room; it shares your turn, so it burns and stands in terrain like you do).
+
 Every generated encounter is validated before it can appear: all objectives reachable; the player's spawn has cover within one Stride; no enemy begins within 4 tiles; and at least **two interactable environmental features** are present, so the board is always a reagent.
 
 **Capture** objectives deserve a note: lure a target into a Trap, Stasis or Frozen state and **Transcribe** it (1 AP, adjacent) to steal a glyph from its spell. Laws can literally be stolen.
@@ -616,7 +622,7 @@ What does carry over:
 | Unlock | Bought with | What it gives |
 |---|---|---|
 | **The Codex** | automatic | Recorded reactions (shown in previews forever after), enemy dossiers with intent patterns, glyph descriptions |
-| **Disciplines** | Insight | Alternative starting kits: 3 spells and 3 loose glyphs around a theme — *Hearthwright* (Fire/Stone), *Tidebinder* (Water/Frost/Lightning), *Galewalker* (Wind/Stone displacement), *Lumen Scribe*, *Gravewright*, *Chronicler* |
+| **Disciplines** | Insight | Alternative starting kits: 3 spells and 3 loose glyphs around a theme — *Hearthwright* (Fire/Stone), *Tidebinder* (Water/Frost/Lightning), *Galewalker* (Wind/Stone displacement), *Lumen Scribe*, *Gravewright*, *Chronicler*. A kit's glyphs are known from the start: they enter the Codex but earn no Insight. In the slice, Hearthwright is free and Tidebinder costs 10 Insight. |
 | **Starting draft** | Insight | Discovered glyphs can appear in the "choose 2 of 3" draft at run start |
 | **Heresies** | defeating Wardens | Optional rule changes for challenge and variety: *Every spell must have a linked clause. Paradox has no cap. Enemies are all Tactical.* |
 
@@ -679,7 +685,7 @@ The aesthetic is an **illuminated manuscript come to life**: the battlefield is 
 **Readability rules:**
 - Units always draw above effects. Effects never cover a unit's health or status icons.
 - Ground terrain fills at no more than 40% opacity with its pattern; air effects are a hatch over the upper half of the tile, so a smoky puddle still reads as both.
-- **Tactical View** (hold Tab) strips all animation to flat icons, numbers and intent arrows.
+- **Tactical View** (a toggle: V or its button) strips all animation to flat icons, numbers and intent arrows. Not "hold Tab": Tab is how keyboard players move between controls.
 - Reduced motion replaces particle effects with the same patterns, static.
 
 ### 5.3 Spell names and sigils
@@ -1021,7 +1027,22 @@ The first expedition *is* the tutorial. Complexity is introduced by **which slot
 
 **Editor modes.** *Apprentice* (default on a first profile) hides slots until they're introduced. From the second run, **Show full grammar** reveals everything at once, and returning players skip the tutorial chambers.
 
-**In-context help.** Every keyword in a description is hoverable and links to its Codex entry. Failures generate hints: *"Your Leaping Storm Lance leapt into you. Selective prevents this."*
+**As built in the slice.**
+- The first expedition's kit is Hearthwright's spells written with Source and Form only, plus a single loose Water glyph, and it opens on a free Margin Note that asks for the Fire-to-Water swap.
+- The first three fights are scripted, whatever the map says:
+  - *The Smouldering Carrel*: burning ink creeps toward a Reliquary, and a Water bolt makes a firebreak. It pays out Bounce.
+  - *Behind the Stacks*: no straight throw from where you start reaches the Bound Tome, but a Bounce bolt off the wall does, and walking out or breaking the shelves also work. It pays out Far and Selective.
+  - *The Sluice Gallery*: Tide Acolytes and the sluice lever. It pays out On Impact and Zone.
+- Slots are revealed as follows:
+  - Finding a glyph reveals its family.
+  - The first Scriptorium opens Inflections, the full cost rows and the lint.
+  - The third fight opens linked clauses and the Testing Arena.
+  - The first Warden opens conditions.
+- A slot that already holds a glyph always shows, whatever is hidden.
+- A linked clause needs more glyphs than a Margin Note can change, so its lesson says to build and test it now and keep it at the next Scriptorium.
+- Flow View is not in the slice.
+
+**In-context help.** Every keyword in a description is hoverable and links to its Codex entry. Failures generate hints: *"Your Leaping Storm Lance leapt into you. Selective prevents this."* In the slice, keywords (statuses and terrain) open their definition in place. Hints are read from what each action's events show: hitting yourself or an ally, a Paradox, a cast that touched nothing, fire on a Wet target, starting a turn on hostile ground, and being redacted. The cast preview also lists what a spell will do to the ground.
 
 ---
 

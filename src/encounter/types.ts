@@ -56,10 +56,33 @@ export interface Fixture {
 
 export type Phase = 'player' | 'enemy' | 'over';
 
+/**
+ * What winning means (GAME_DESIGN.md §4.4). Losing the Apostate always loses.
+ * - `rout`: every hostile down.
+ * - `survive`: still standing when round `rounds` ends — or rout them first.
+ * - `protect`: rout, while the `ward` unit lives; if it falls, you lose.
+ */
+export type Goal = { kind: 'rout' } | { kind: 'survive'; rounds: number } | { kind: 'protect'; ward: number };
+
+/**
+ * A rising tide on a clock: at the start of round `nextRound`, and every
+ * `every` rounds after, the next row in `rows` floods. Raised tiles stay dry.
+ */
+export interface Tide {
+  every: number;
+  nextRound: number;
+  rows: number[];
+}
+
 export interface EncounterState {
   id: string;
   name: string;
+  /** How the goal reads to the player. */
   objective: string;
+  goal: Goal;
+  tide: Tide | null;
+  /** A scripted fight's teaching line, shown under the objective. */
+  lesson?: string;
   battle: BattleState;
   player: number;
   intents: Intent[];

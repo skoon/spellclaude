@@ -39,8 +39,18 @@
   --sans: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
+  /* The type scale: every size in the client is one of these. */
+  --text-label: 11px;
+  --text-small: 13px;
+  --text-body: 15px;
+  --text-lead: 17px;
+  --text-heading: 20px;
+  --text-display: 24px;
+  --text-title: 34px;
+
   --radius: 4px;
   --gap: 12px;
+  --gutter: 16px;
   color-scheme: light;
 }
 
@@ -74,7 +84,7 @@ body {
   margin: 0;
   background: var(--ground);
   color: var(--ink);
-  font: 15px/1.5 var(--sans);
+  font: var(--text-body)/1.5 var(--sans);
 }
 
 h1,

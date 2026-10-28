@@ -4,7 +4,8 @@ import { afterAction, endPlayerTurn, startEncounter } from '../encounter/loop';
 import type { EncounterState } from '../encounter/types';
 import { generateName } from '../grammar/describe';
 import { paradoxChance } from '../grammar/lint';
-import { priceIncantation, type Price } from '../grammar/price';
+import { priceUnderLaw } from '../grammar/law';
+import type { Price } from '../grammar/price';
 import type { Incantation } from '../grammar/types';
 import { validateIncantation } from '../grammar/validate';
 import { castSpell, containsRedacted, type CastOptions } from '../resolution/cast';
@@ -64,6 +65,8 @@ export const encounterInteract = (state: EncounterState, fixtureId: string): Enc
 export interface SpellStatus {
   readonly slot: string;
   readonly name: string;
+  /** What the spell is made of, for its sigil. */
+  readonly incantation: Incantation;
   readonly price: Price;
   /** Paradox chance if cast right now, including Flux and repetition strain. */
   readonly paradox: number;
@@ -75,7 +78,7 @@ export interface SpellStatus {
 export function spellStatuses(state: EncounterState): SpellStatus[] {
   const caster = state.battle.units.find((u) => u.id === state.player)!;
   return caster.spells.map((slot) => {
-    const price = priceIncantation(slot.incantation);
+    const price = priceUnderLaw(slot.incantation, state.battle.law);
     const validation = validateIncantation(slot.incantation);
     const unavailable: SpellStatus['unavailable'] =
       state.phase !== 'player' ? 'not_your_turn'
@@ -91,11 +94,38 @@ export function spellStatuses(state: EncounterState): SpellStatus[] {
     return {
       slot: slot.id,
       name: slot.incantation.name ?? generateName(slot.incantation),
+      incantation: slot.incantation,
       price,
       paradox: paradoxChance(caster.flux + price.instability + slot.casts, caster.composure),
       unavailable,
     };
   });
+}
+
+export type EncounterAction =
+  | { readonly kind: 'stride'; readonly path: readonly Coord[] }
+  | { readonly kind: 'cast'; readonly slot: string; readonly target: Coord; readonly options?: CastOptions }
+  | { readonly kind: 'strike'; readonly target: Coord }
+  | { readonly kind: 'steady' }
+  | { readonly kind: 'interact'; readonly fixture: string }
+  | { readonly kind: 'end_turn' };
+
+/** Every player action through one door, for callers that wrap the encounter (the expedition). */
+export function encounterAct(state: EncounterState, action: EncounterAction): EncounterStep {
+  switch (action.kind) {
+    case 'stride':
+      return encounterStride(state, action.path);
+    case 'cast':
+      return encounterCast(state, action.slot, action.target, action.options);
+    case 'strike':
+      return encounterStrike(state, action.target);
+    case 'steady':
+      return encounterSteady(state);
+    case 'interact':
+      return encounterInteract(state, action.fixture);
+    case 'end_turn':
+      return encounterEndTurn(state);
+  }
 }
 
 export function encounterEndTurn(previous: EncounterState): EncounterStep {

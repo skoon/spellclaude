@@ -10,6 +10,7 @@ import { hasStatus, tickStatuses } from '../tactics/statuses';
 import type { Unit } from '../tactics/types';
 import { basicStrike, liftOrphanedRedactions, redact, tickRedactions } from './actions';
 import { affectedTiles, damageToOpponents, describeIntent, planIntents, readyState } from './ai';
+import { raiseTide } from './tide';
 import type { EncounterState, Intent } from './types';
 
 /**
@@ -36,6 +37,7 @@ export function endPlayerTurn(ctx: Ctx, encounter: EncounterState): void {
   const player = unitById(ctx.state, encounter.player)!;
   endTurn(ctx, player);
   if (player.alive) tickStatuses(ctx, player);
+  for (const unit of constructs(ctx, encounter)) tickStatuses(ctx, unit);
   tickRedactions(ctx);
 
   encounter.phase = 'enemy';
@@ -64,6 +66,7 @@ export function endPlayerTurn(ctx: Ctx, encounter: EncounterState): void {
 
   endRound(ctx, { tickStatuses: false });
   beginRound(ctx);
+  raiseTide(ctx, encounter);
   encounter.intents = carried;
   reconcile(ctx, encounter);
   if (checkOutcome(ctx, encounter)) return;
@@ -76,20 +79,37 @@ function openPlayerTurn(ctx: Ctx, encounter: EncounterState): void {
   encounter.phase = 'player';
   ctx.emit({ kind: 'phase', phase: 'player', round: ctx.state.round });
   beginTurn(ctx, unitById(ctx.state, encounter.player)!);
+  // Your constructs (a Protect ward) share your turn: they burn and stand in terrain like anyone else.
+  for (const unit of constructs(ctx, encounter)) beginTurn(ctx, unit);
   checkOutcome(ctx, encounter);
 }
 
-/** Rout: every hostile down. Defeat: the Apostate down. Returns whether the encounter is over. */
+/** Units on your side that take no actions of their own. */
+const constructs = (ctx: Ctx, encounter: EncounterState): Unit[] =>
+  livingUnits(ctx.state).filter((u) => u.team === 'player' && u.id !== encounter.player && !u.ai);
+
+/** Apply the encounter's goal to the board. Returns whether the encounter is over. */
 export function checkOutcome(ctx: Ctx, encounter: EncounterState): boolean {
   if (encounter.outcome) return true;
-  const player = unitById(ctx.state, encounter.player);
-  const outcome = !player?.alive ? 'defeat' : livingUnits(ctx.state).some((u) => u.team === 'hostile') ? null : 'victory';
-  if (!outcome) return false;
-  encounter.outcome = outcome;
+  const verdict = judge(ctx, encounter);
+  if (!verdict) return false;
+  encounter.outcome = verdict.outcome;
   encounter.phase = 'over';
   encounter.intents = [];
-  ctx.emit({ kind: 'encounter.ended', outcome, round: ctx.state.round });
+  ctx.emit({ kind: 'encounter.ended', outcome: verdict.outcome, round: ctx.state.round, reason: verdict.reason });
   return true;
+}
+
+function judge(ctx: Ctx, encounter: EncounterState): { outcome: 'victory' | 'defeat'; reason: string } | null {
+  const { goal } = encounter;
+  if (!unitById(ctx.state, encounter.player)?.alive) return { outcome: 'defeat', reason: 'The Apostate falls.' };
+  if (goal.kind === 'protect' && !unitById(ctx.state, goal.ward)?.alive) {
+    return { outcome: 'defeat', reason: `The ${unitById(ctx.state, goal.ward)?.name ?? 'ward'} is destroyed.` };
+  }
+  if (!livingUnits(ctx.state).some((u) => u.team === 'hostile')) return { outcome: 'victory', reason: 'Every enemy is routed.' };
+  // `round` has already advanced when this is checked at a round's start.
+  if (goal.kind === 'survive' && ctx.state.round > goal.rounds) return { outcome: 'victory', reason: `You held out for ${goal.rounds} rounds.` };
+  return null;
 }
 
 // --- Execution ---

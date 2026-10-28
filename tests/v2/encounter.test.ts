@@ -12,11 +12,14 @@ import {
 } from '../../src/api/encounter';
 import { basicStrike, interact, redact, steady, tickRedactions } from '../../src/encounter/actions';
 import { planIntents } from '../../src/encounter/ai';
+import { hintsFor } from '../../src/encounter/hints';
+import { beginTurn } from '../../src/resolution/round';
+import type { TacticsEvent } from '../../src/tactics/events';
 import { ARC, CHANNEL_TILES, FLOOD, REDACTION_RAY, addArchivistSentinel, addBoundTome, addInkling, addTideAcolyte } from '../../src/encounter/content';
 import { checkOutcome, endPlayerTurn, reconcile, startEncounter } from '../../src/encounter/loop';
 import { reachable } from '../../src/encounter/paths';
 import type { EncounterState, Fixture } from '../../src/encounter/types';
-import { BRINE_SURGE, EMBER_BOLT, SLICE_SPELLS } from '../../src/grammar';
+import { BRINE_SURGE, EMBER_BOLT, SLICE_SPELLS, clause, type Incantation } from '../../src/grammar';
 import { castSpell, planCast } from '../../src/resolution/cast';
 import { pushUnit } from '../../src/resolution/engine';
 import { key, tileAt } from '../../src/tactics/board';
@@ -25,7 +28,7 @@ import { setGround } from '../../src/tactics/terrain';
 import { arena, hpLost, only, type Arena } from './helpers';
 
 function skirmish(a: Arena, fixtures: Fixture[] = []): EncounterState {
-  return { id: 'test', name: 'Test', objective: 'Rout', battle: a.state, player: a.me.id, intents: [], fixtures, phase: 'player', outcome: null };
+  return { id: 'test', name: 'Test', objective: 'Rout', goal: { kind: 'rout' }, tide: null, battle: a.state, player: a.me.id, intents: [], fixtures, phase: 'player', outcome: null };
 }
 
 const intentOf = (encounter: EncounterState, unitId: number) => encounter.intents.find((i) => i.unit === unitId);
@@ -371,6 +374,9 @@ describe('the encounter loop', () => {
     endPlayerTurn(a.ctx, encounter);
     expect(a.me.redactions).toEqual([{ family: 'source', id: 'fire', remaining: 2, by: tome.id }]);
 
+    // With the glyph already struck out, it has nothing to channel and turns to fighting.
+    expect(planIntents(a.state, []).find((i) => i.unit === tome.id)?.kind).not.toBe('redact');
+
     tome.hp = 0;
     tome.alive = false;
     reconcile(a.ctx, encounter);
@@ -433,6 +439,11 @@ describe('api', () => {
     expect(after[4]!.paradox).toBeGreaterThan(rime!.paradox);
   });
 
+  it('carries each spell’s incantation, so the action bar can draw its sigil', () => {
+    const step = beginReadingRoom(SLICE_SPELLS);
+    expect(spellStatuses(step.state).map((s) => s.incantation)).toEqual(SLICE_SPELLS);
+  });
+
   it('is deterministic: the same seed and actions produce the same battle', () => {
     const play = () => {
       let step = beginReadingRoom(SLICE_SPELLS, 'same');
@@ -469,6 +480,59 @@ const castBy = (step: EncounterStep, caster: number) => {
   const causes = new Set(only(step.events, 'cast.begun').filter((e) => e.caster === caster).map((e) => e.cause));
   return only(step.events, 'damage').filter((e) => e.cause !== null && causes.has(e.cause));
 };
+
+describe('failure-driven hints', () => {
+  const bouncing = { name: 'Ricochet', primary: clause('projectile', 'fire', ['bounce']), links: [] };
+  function battle(spells: Incantation[], at = { x: 1, y: 3 }) {
+    const a = arena({ spells, at });
+    return { a, encounter: skirmish(a) };
+  }
+  const ids = (encounter: EncounterState, events: readonly TacticsEvent[]) => hintsFor(encounter, events).map((h) => h.id);
+
+  it('your own spell hitting you names the spell and Selective', () => {
+    const { a, encounter } = battle([bouncing], { x: 7, y: 3 });
+    castSpell(a.ctx, a.me.id, 's0', { x: 8, y: 3 }, { forceParadox: 'none' });
+    const hints = hintsFor(encounter, a.events);
+    expect(hints.find((h) => h.id === 'self_hit')?.text).toBe('Your Ricochet hit you. Selective makes a spell pass through you and your allies.');
+  });
+
+  it('hitting an ally, halving fire on a Wet target, and a Paradox each get their own hint', () => {
+    const { a, encounter } = battle([EMBER_BOLT]);
+    a.ally(3, 3, { name: 'Reliquary' });
+    castSpell(a.ctx, a.me.id, 's0', { x: 3, y: 3 }, { forceParadox: 'misfire' });
+    expect(ids(encounter, a.events)).toEqual(expect.arrayContaining(['paradox']));
+
+    const b = battle([EMBER_BOLT]);
+    b.a.ally(3, 3, { name: 'Reliquary' });
+    castSpell(b.a.ctx, b.a.me.id, 's0', { x: 3, y: 3 }, { forceParadox: 'none' });
+    expect(hintsFor(b.encounter, b.a.events).find((h) => h.id === 'ally_hit')?.text).toMatch(/^Your Ember Bolt hit the Reliquary\./);
+
+    const c = battle([EMBER_BOLT]);
+    applyStatus(c.a.ctx, c.a.foe(4, 3), 'wet');
+    castSpell(c.a.ctx, c.a.me.id, 's0', { x: 4, y: 3 }, { forceParadox: 'none' });
+    expect(ids(c.encounter, c.a.events)).toContain('wet_fire');
+  });
+
+  it('a cast that touched nothing says so; one that did anything does not', () => {
+    const { a, encounter } = battle([EMBER_BOLT]);
+    castSpell(a.ctx, a.me.id, 's0', { x: 1, y: 6 }, { forceParadox: 'none' });
+    expect(ids(encounter, a.events)).toEqual(['touched_nothing']);
+
+    const b = battle([EMBER_BOLT]);
+    b.a.foe(4, 3);
+    castSpell(b.a.ctx, b.a.me.id, 's0', { x: 4, y: 3 }, { forceParadox: 'none' });
+    expect(ids(b.encounter, b.a.events)).toEqual([]);
+  });
+
+  it('starting a turn in flames, and being redacted, are explained', () => {
+    const { a, encounter } = battle([EMBER_BOLT]);
+    setGround(a.ctx, { x: 1, y: 3 }, 'flames', 3);
+    const tome = addBoundTome(a.state, { x: 4, y: 3 });
+    beginTurn(a.ctx, a.me);
+    redact(a.ctx, tome.id, a.me.id);
+    expect(ids(encounter, a.events)).toEqual(expect.arrayContaining(['stood_in_it', 'redacted']));
+  });
+});
 
 describe('Encounter 1 · The Reading Room Floods', () => {
   it('opens with the design threat: Acolytes flood and Arc, the Sentinel aims its Ray at a tile, Inklings rush', () => {

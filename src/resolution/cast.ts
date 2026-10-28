@@ -1,7 +1,8 @@
 import { chebyshev, directionTowards } from '../grid/coords';
 import { FORMS, SOURCES } from '../grammar/catalog';
 import { paradoxChance } from '../grammar/lint';
-import { priceIncantation, type Price } from '../grammar/price';
+import { priceUnderLaw } from '../grammar/law';
+import type { Price } from '../grammar/price';
 import { clauseStats } from '../grammar/stats';
 import type { SourceId } from '../grammar/types';
 import { walkLinks } from '../grammar/types';
@@ -46,7 +47,7 @@ export function planCast(ctx: Ctx, casterId: number, slotId: string, target: Coo
   if (slot.cooldown > 0) return err<CastRejection>('on_cooldown');
   if (containsRedacted(slot.incantation, caster)) return err<CastRejection>('redacted');
 
-  const price = priceIncantation(slot.incantation);
+  const price = priceUnderLaw(slot.incantation, ctx.state.law);
   if (caster.ap < price.ap) return err<CastRejection>('not_enough_ap');
   if (caster.mana < price.mana) return err<CastRejection>('not_enough_mana');
   if (!inBounds(ctx.state.board, target)) return err<CastRejection>('out_of_bounds');
@@ -77,18 +78,19 @@ export function containsRedacted(incantation: SpellSlot['incantation'], caster: 
   if (caster.redactions.length === 0) return false;
   const clauses = [incantation.primary, ...walkLinks(incantation).map((l) => l.link.clause)];
   const triggers = walkLinks(incantation).map((l) => l.link.trigger);
+  const hit = (ids: readonly (string | null)[], id: string): boolean => ids.some((g) => g !== null && (id === '*' || g === id));
   return caster.redactions.some((r) => {
     switch (r.family) {
       case 'source':
-        return clauses.some((c) => c.source === r.id);
+        return hit(clauses.map((c) => c.source), r.id);
       case 'form':
-        return clauses.some((c) => c.form === r.id);
+        return hit(clauses.map((c) => c.form), r.id);
       case 'behavior':
-        return clauses.some((c) => (c.behaviors as readonly string[]).includes(r.id));
+        return hit(clauses.flatMap((c) => c.behaviors), r.id);
       case 'inflection':
-        return clauses.some((c) => (c.inflections as readonly string[]).includes(r.id));
+        return hit(clauses.flatMap((c) => c.inflections), r.id);
       case 'trigger':
-        return triggers.includes(r.id as never);
+        return hit(triggers, r.id);
     }
   });
 }

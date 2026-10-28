@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Next.js: build cache and the static export
+web/.next/
+web/out/
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Local environment files
+.env*
+
+# Logs and OS clutter
+npm-debug.log*
+.DS_Store
+Thumbs.db

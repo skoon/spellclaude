@@ -15,10 +15,15 @@ interface SatchelProps {
   readonly spell: Incantation;
   readonly fitsOnly: boolean;
   readonly onFitsOnly: (value: boolean) => void;
+  /** In an expedition, only glyphs you own appear, each with how many are left to place. */
+  readonly stock?: { readonly owned: ReadonlyMap<string, number>; readonly left: ReadonlyMap<string, number> };
+  /** The families whose slots the editor shows (Apprentice mode). */
+  readonly families: readonly Family[];
 }
 
-export function Satchel({ family, onFamily, armed, onArm, focus, spell, fitsOnly, onFitsOnly }: SatchelProps) {
-  const glyphs = allGlyphs(family);
+export function Satchel({ family, onFamily, armed, onArm, focus, spell, fitsOnly, onFitsOnly, stock, families }: SatchelProps) {
+  const glyphs = stock ? allGlyphs(family).filter((g) => (stock.owned.get(glyphKey(g)) ?? 0) > 0) : allGlyphs(family);
+  const left = (glyph: Glyph): number | undefined => (stock ? (stock.left.get(glyphKey(glyph)) ?? 0) : undefined);
   const fits = (glyph: Glyph): boolean => {
     if (!focus || focus.family !== family) return true;
     if (focus.family === 'trigger' && focus.path.length === 0) return false;
@@ -33,7 +38,7 @@ export function Satchel({ family, onFamily, armed, onArm, focus, spell, fitsOnly
       </h2>
 
       <div className={styles.familyTabs} role="group" aria-label="Glyph family">
-        {FAMILY_ORDER.map((f) => (
+        {FAMILY_ORDER.filter((f) => families.includes(f)).map((f) => (
           <button key={f} type="button" className={styles.familyTab} aria-pressed={f === family} onClick={() => onFamily(f)}>
             {FAMILY_LABELS[f]}
           </button>
@@ -46,7 +51,7 @@ export function Satchel({ family, onFamily, armed, onArm, focus, spell, fitsOnly
       </label>
 
       <p className={styles.hint} id="satchel-hint">
-        Drag a glyph onto a slot — or press it, then press the slot.
+        {stock ? 'These are the glyphs you own. ' : ''}Drag a glyph onto a slot — or press it, then press the slot.
       </p>
 
       <ul className={styles.chipList} aria-describedby="satchel-hint">
@@ -54,12 +59,12 @@ export function Satchel({ family, onFamily, armed, onArm, focus, spell, fitsOnly
           const isArmed = armed !== null && glyphKey(armed) === glyphKey(glyph);
           return (
             <li key={glyphKey(glyph)}>
-              <GlyphChip glyph={glyph} armed={isArmed} dimmed={!fits(glyph)} onActivate={() => onArm(isArmed ? null : glyph)} />
+              <GlyphChip glyph={glyph} armed={isArmed} dimmed={!fits(glyph) || left(glyph) === 0} count={left(glyph)} onActivate={() => onArm(isArmed ? null : glyph)} />
             </li>
           );
         })}
       </ul>
-      {shown.length === 0 && <p className={styles.hint}>Nothing in this family fits that slot.</p>}
+      {shown.length === 0 && <p className={styles.hint}>{glyphs.length === 0 ? 'You own no glyphs of this family yet.' : 'Nothing in this family fits that slot.'}</p>}
     </section>
   );
 }

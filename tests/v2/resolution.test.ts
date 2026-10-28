@@ -11,6 +11,7 @@ import {
 } from '../../src/grammar';
 import { castSpell, planCast } from '../../src/resolution/cast';
 import { causeRecord, pushUnit, resolve } from '../../src/resolution/engine';
+import { flightPath } from '../../src/resolution/geometry';
 import { beginRound, beginTurn, endRound, endTurn, stride } from '../../src/resolution/round';
 import { tileAt } from '../../src/tactics/board';
 import { applyStatus } from '../../src/tactics/statuses';
@@ -21,6 +22,30 @@ import { arena, hpLost, only, pathsBegun } from './helpers';
 const spell = (primary: Incantation['primary'], links: Incantation['links'] = []): Incantation => ({ name: null, primary, links });
 const cast = (a: ReturnType<typeof arena>, target: { x: number; y: number }, slot = 's0') =>
   castSpell(a.ctx, a.me.id, slot, target, { forceParadox: 'none' });
+
+describe('projectile flight', () => {
+  it('a bolt along an exact diagonal passes the units beside its line and hits the one on it', () => {
+    const a = arena({ spells: [EMBER_BOLT], at: { x: 2, y: 1 } });
+    const beside = a.ally(3, 3);
+    const other = a.foe(3, 1);
+    const target = a.foe(4, 3);
+    cast(a, { x: 4, y: 3 });
+    expect(hpLost(a.events, beside)).toBe(0);
+    expect(hpLost(a.events, other)).toBe(0);
+    expect(hpLost(a.events, target)).toBeGreaterThan(0);
+  });
+
+  it('flies one step at a time, each step to a neighbouring tile', () => {
+    for (const [from, to] of [[{ x: 0, y: 0 }, { x: 5, y: 2 }], [{ x: 6, y: 6 }, { x: 1, y: 4 }], [{ x: 3, y: 3 }, { x: 3, y: 0 }]] as const) {
+      const path = flightPath(from, to);
+      expect(path[path.length - 1]).toEqual(to);
+      [from, ...path].slice(1).forEach((step, i) => {
+        const prev = [from, ...path][i]!;
+        expect(Math.max(Math.abs(step.x - prev.x), Math.abs(step.y - prev.y))).toBe(1);
+      });
+    }
+  });
+});
 
 describe('the six steps', () => {
   it('runs every clause through Strike, Afflict, Move, Shape, Settle, Echo in order', () => {

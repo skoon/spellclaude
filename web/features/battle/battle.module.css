@@ -1,47 +1,87 @@
 .battle {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 20px 16px 40px;
-  display: grid;
-  gap: 16px;
-}
-
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 8px 16px;
-}
-
-.eyebrow {
-  margin: 0;
-  font: 600 11px/1 var(--sans);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--rubric);
-}
-
-.title {
-  font: 400 34px/1.1 var(--display);
-}
-
-.title:focus {
-  outline: none;
+  composes: page from '../shell/shell.module.css';
 }
 
 .objective {
-  margin: 2px 0 0;
+  margin: 0;
   color: var(--ink-soft);
+}
+
+.viewBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.viewBar button {
+  padding: 4px 10px;
+  font-size: var(--text-small);
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.viewBar button[aria-pressed='true'] {
+  background: var(--lapis-wash);
+  border-color: var(--lapis);
+}
+
+.lesson {
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  max-width: 62ch;
+  background: var(--lapis-wash);
+  border-left: 3px solid var(--lapis);
+  font: var(--text-body)/1.45 var(--serif);
+}
+
+.question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius);
+}
+
+.question p {
+  margin: 0;
+}
+
+.hints ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font: italic var(--text-body)/1.4 var(--serif);
+  color: var(--rubric);
+}
+
+.law {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 3px solid var(--amber);
+  color: var(--ink-soft);
+  font-size: var(--text-body);
+}
+
+.tide {
+  margin: 0;
+  padding-left: 8px;
+  border-left: 3px solid var(--src-water);
+  color: var(--ink-soft);
+  font-size: var(--text-body);
 }
 
 .phase {
   margin: 0;
-  font: 500 14px var(--mono);
+  font: 500 var(--text-body) var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
-.header button,
 .actions button,
 .outcomeActions button {
   padding: 6px 12px;
@@ -80,7 +120,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
-  font: 14px var(--mono);
+  font: var(--text-body) var(--mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -101,7 +141,7 @@
 }
 
 .battle kbd {
-  font: 11px var(--mono);
+  font: var(--text-label) var(--mono);
   padding: 0 4px;
   border: 1px solid var(--rule-strong);
   border-radius: 3px;
@@ -120,8 +160,14 @@
 .spells button {
   width: 100%;
   display: grid;
-  gap: 2px;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
   text-align: left;
+}
+
+.spellSigil {
+  grid-row: span 2;
+  align-self: center;
 }
 
 .spellName {
@@ -130,7 +176,7 @@
 }
 
 .spellCost {
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -145,7 +191,7 @@
 
 .forecast {
   min-height: 1.5em;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .forecast p,
@@ -167,18 +213,31 @@
   border-left: 2px dashed var(--rubric);
 }
 
+/* One panel, read top to bottom: what is coming, what to learn, what is under the cursor, what happened. */
 .side {
+  composes: panel from '../shell/shell.module.css';
   display: grid;
-  gap: 16px;
-  min-width: 0;
+  align-content: start;
+}
+
+.side > section + section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+@media (min-width: 961px) {
+  .side {
+    position: sticky;
+    top: 12px;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+  }
 }
 
 .panelTitle {
+  composes: panelTitle from '../shell/shell.module.css';
   margin-bottom: 6px;
-  font: 600 11px/1.2 var(--sans);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
 }
 
 .quiet {
@@ -192,7 +251,7 @@
   padding: 0;
   display: grid;
   gap: 4px;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .order {
@@ -203,18 +262,19 @@
   border-radius: 50%;
   background: var(--rubric);
   color: var(--surface);
-  font: 600 11px var(--sans);
+  font: 600 var(--text-label) var(--sans);
 }
 
 .damage {
   color: var(--rubric);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .inspector p {
   margin: 0 0 4px;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .coord {
@@ -228,7 +288,7 @@
   padding: 0;
   max-height: 320px;
   overflow-y: auto;
-  font-size: 13px;
+  font-size: var(--text-small);
 }
 
 .log li[data-divider] {
@@ -251,7 +311,7 @@
 }
 
 .outcome h2 {
-  font: 400 26px/1.15 var(--display);
+  font: 400 var(--text-display)/1.15 var(--display);
 }
 
 .outcomeActions {

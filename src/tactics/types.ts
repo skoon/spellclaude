@@ -1,4 +1,5 @@
 import type { Direction } from '../grid/coords';
+import type { RegionalLaw } from '../grammar/law';
 import type { AirKind, ClausePath, Condition, GroundKind, Incantation, SourceId, StatusId } from '../grammar/types';
 
 /**
@@ -79,9 +80,16 @@ export type AiTier = 'mindless' | 'cunning';
 /** How an ability is announced and carried out (GAME_DESIGN.md §3.4). */
 export type IntentStyle = 'strike' | 'lock_on' | 'channel';
 
+/**
+ * How a unit strikes out glyphs: the Source of its target's most-cast spell
+ * (the Bound Tome), or every Behavior at once (the Drowned Lexicon).
+ */
+export type RedactStyle = 'favourite_source' | 'behaviors';
+
 /** A glyph struck out by countermagic: no spell containing it can be cast until it lapses. */
 export interface Redaction {
   family: 'source' | 'form' | 'behavior' | 'trigger' | 'inflection';
+  /** A glyph id, or `*` for the whole family. */
   id: string;
   remaining: number;
   /** The unit holding the glyph struck out; killing it lifts the redaction. */
@@ -122,8 +130,8 @@ export interface Unit {
   facing: Direction | null;
   /** Terrain left where this unit dies (an Inkling leaves ink). */
   deathGround: GroundKind | null;
-  /** Can channel Redact (the Bound Tome). */
-  redacts: boolean;
+  /** Can channel Redact, and how; `null` for most units. */
+  redacts: RedactStyle | null;
   redactions: Redaction[];
 }
 
@@ -201,4 +209,6 @@ export interface BattleState {
   nextPersistentId: number;
   persistents: Persistent[];
   causes: Record<number, CauseRecord>;
+  /** The Folio's Regional Law, if this fight is in one; the Testing Arena has none. */
+  law: RegionalLaw | null;
 }

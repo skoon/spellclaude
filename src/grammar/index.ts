@@ -7,3 +7,5 @@ export * from './describe';
 export * from './lint';
 export * from './spells';
 export * from './templates';
+export * from './law';
+export * from './glossary';

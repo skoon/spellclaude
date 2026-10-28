@@ -13,6 +13,8 @@ interface ChipProps {
   /** Drag source id prefix, so the same glyph can be dragged from satchel or a slot. */
   readonly dragFrom?: string;
   readonly compact?: boolean;
+  /** How many of this glyph are left to place, in an expedition. */
+  readonly count?: number;
 }
 
 /** Stripe colour: Sources wear their own colour; other families share the ink accent. */
@@ -20,7 +22,7 @@ function stripe(glyph: Glyph): string {
   return glyph.family === 'source' ? sourceColor(glyph.id) : 'var(--lapis)';
 }
 
-export function GlyphChip({ glyph, armed = false, dimmed = false, onActivate, dragFrom = 'satchel', compact = false }: ChipProps) {
+export function GlyphChip({ glyph, armed = false, dimmed = false, onActivate, dragFrom = 'satchel', compact = false, count }: ChipProps) {
   const info = glyphInfo(glyph);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `${dragFrom}|${glyphKey(glyph)}`,
@@ -43,7 +45,7 @@ export function GlyphChip({ glyph, armed = false, dimmed = false, onActivate, dr
       data-sealed={!info.simulated || undefined}
       style={{ ['--stripe' as string]: stripe(glyph) }}
       aria-pressed={onActivate ? armed : undefined}
-      aria-label={`${info.name}, ${cost}${info.simulated ? '' : ', sealed in this build'}`}
+      aria-label={`${info.name}, ${cost}${count === undefined ? '' : `, ${count} left`}${info.simulated ? '' : ', sealed in this build'}`}
       title={`${info.name}: ${info.summary} (${cost})${info.simulated ? '' : ' — sealed in this build'}`}
       onClick={onActivate}
       // dnd-kit's attributes describe a generic draggable; the element is already a button.
@@ -56,6 +58,11 @@ export function GlyphChip({ glyph, armed = false, dimmed = false, onActivate, dr
           {signed(info.mana)}
           <span className={styles.unit}>m</span> {signed(info.instability)}
           <span className={styles.unit}>i</span>
+        </span>
+      )}
+      {count !== undefined && (
+        <span className={styles.count} aria-hidden="true">
+          ×{count}
         </span>
       )}
       {!info.simulated && (

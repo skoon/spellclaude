@@ -49,13 +49,18 @@ export type WorkshopAction =
   | { type: 'undo' }
   | { type: 'redo' };
 
-export const initialWorkshop = (): WorkshopState => ({
-  grimoire: [EMBER_BOLT, BRINE_SURGE, FLINT_RAMPART, RIME_SHARD_OF_SPLINTERS],
+/** Apply an edit; `false` when it was refused (an expedition refuses glyphs you do not own). */
+export type Edit = (action: WorkshopAction) => boolean;
+
+export const workshopFrom = (grimoire: readonly Incantation[]): WorkshopState => ({
+  grimoire,
   active: 0,
   armed: null,
   past: [],
   future: [],
 });
+
+export const initialWorkshop = (): WorkshopState => workshopFrom([EMBER_BOLT, BRINE_SURGE, FLINT_RAMPART, RIME_SHARD_OF_SPLINTERS]);
 
 const HISTORY_LIMIT = 100;
 

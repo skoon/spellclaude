@@ -78,12 +78,58 @@ Kept: `src/core/*`, `src/grid/coords.ts`.
 - A CSS Modules `kbd` selector broke the dev build; the dev server needed a restart to recover its cache
 
 ## M4 — Expedition shell
-- [ ] Folio map, chambers and validator, objectives
-- [ ] Node flows, loot, Ink, Margin Notes, grimoire slots
-- [ ] Codex, Insight, Discipline, Post-Mortem
-- [ ] Drowned Lexicon Warden
+- [x] Engine: glyph inventory (a glyph sits in one spell at a time; rewrite and Margin Note rules) (`src/expedition/inventory.ts`)
+- [x] Engine: seeded 7-layer Folio map with the design's path rules and a validator (`map.ts`)
+- [x] Engine: objectives Rout / Survive / Protect, generalising `checkOutcome` (`EncounterState.goal`)
+- [x] Engine: six chamber templates with sockets, squad threat budgets, the chamber validator (`chambers.ts`, `encounters.ts`)
+- [x] Engine: rewards (glyph drops, Ink, Satchel limit, dismantling), Discovery events, Scriptorium rest and rewrite
+- [x] Engine: profile with Codex (reactions, enemies, glyphs) and Insight; two Disciplines (Hearthwright, Tidebinder at 10 Insight)
+- [x] Engine: the Drowned Lexicon Warden (family Redaction, the rising tide) (`encounter/tide.ts`, the Drowned Nave)
+- [x] Engine: Post-Mortem killing chain; expedition session; save/restore with schema version; `src/api/expedition.ts`
+- [x] Engine tests, including a seeded headless full run from entry to Warden (`tests/v2/expedition.test.ts`, greedy player in `tests/v2/bot.ts`)
+- [x] Web: title screen, Folio map, node screens, loot and Margin Note, Scriptorium node, Codex, Post-Mortem, autosave (`web/features/expedition/`, `web/lib/storage.ts`); the editor gained an owned-glyphs mode; the battle view is driven through an `act` callback so practice and expedition share it
+- [x] Web: component tests (35 web tests); production build; verified in a real browser — begin, map, a Protect fight to defeat and its Post-Mortem, reload mid-fight and Continue, loot, a Margin Note, the Codex unlock, 375px layout, no console errors
+- [x] ⏸ Checkpoint review
 
-## M5 — Onboarding and playtest readiness
-- [ ] Apprentice mode and scripted first encounters
-- [ ] Local playtest telemetry
-- [ ] Accessibility pass
+### Found while building M4
+- A Bound Tome kept re-channelling Redact while its redaction was already in force, so a lone Tome never attacked; a glyph already struck out is no longer worth channelling
+- The Warden's chamber could roll all its cover sockets empty; the chamber validator refused it loudly and its cover is now fixed
+- Balance probe (greedy test player, 30 seeded runs, Hearthwright), after the projectile fix below: 8 wins; deaths spread across Tide Acolyte Arc 8, Drowned Lexicon 6, Archivist Sentinel 6, flames 1, a lost Reliquary 1
+- **Projectiles flew along the line-of-sight line**, which counts both tiles beside an exact diagonal, so a bolt fired corner to corner hit whoever stood beside its path (found in the browser when a bolt hit the Reliquary). Projectiles now fly a proper step-by-step path; line of sight is unchanged
+- Starting-kit glyphs earned Insight as if discovered (+9 on turn zero); they are now known without paying
+- A Protect ward never took a turn, so its statuses never ran out and Burning never hurt it; constructs now share your turn
+- The end-of-run heading said "The Apostate falls" when the Reliquary was what fell
+- Node 26's own `localStorage` global hides jsdom's in tests; the test setup supplies an in-memory one
+
+### After the checkpoint
+- [x] Regional Law, per spell (Scott's call): Conductive Stacks makes a spell using Water 1 mana cheaper and one using Fire 1 dearer, once each per spell, as its own cost row; all Archive fights, not the Testing Arena (`src/grammar/law.ts`)
+- [x] `.gitignore` for `node_modules/`, `web/.next/`, `web/out/`, `.env*`; root `npm run dev` starts the web app
+- [x] ⏸ Checkpoint review — approved; M5 next
+
+## M5 — Onboarding and playtest readiness ⏸ checkpoint
+- [x] Engine: Apprentice mode — the first run reveals the grammar a piece at a time (§8.4): Source and Form, then Behaviors, then Inflections with cost rows and lint, then linked clauses and the Testing Arena, then conditions; a glyph you find reveals its family; **Show full grammar** in the profile; later runs start with everything shown
+- [x] Engine: three scripted opening fights for the first run, each teaching one lesson, with fixed drops; the tutorial kit and an opening Margin Note
+- [x] Engine: failure-driven hints read from what the events show; a glossary of statuses and terrain for in-context help
+- [x] Web: the editor hides what is not yet revealed; the Show full grammar toggle; lessons and hints in the battle view; keywords in descriptions open their definitions (`web/features/help/`); a notice when something new is revealed; the cast preview lists ground changes
+- [x] Web: local playtest telemetry for the five §9.1 measures — the two questions asked in play, turn timing, authored spells, spells in winning runs — summarised against targets and exportable as JSON from the Codex; never networked
+- [x] Web: accessibility pass — every terrain and Source readable without colour (patterns on the board), the board describes the tile under the cursor, focus moves to each new screen's heading, a keyboard-only walk through the tutorial's opening (see below)
+- [x] Tests (464 engine, 48 web); schema version 2 for the new saved fields; browser verification — outdated saves refused and discarded, the tutorial walked by keyboard alone from the title into the first fight's fourth round (the swap, the firebreak holding, the playtest question), 375px, no console errors
+- [ ] ⏸ Checkpoint review
+
+### Found while building M5
+- The root `node_modules` held only the Linux rollup binary again (an install from another platform); `npm install` restored the Windows one. `package-lock.json` shows as changed but only by line endings
+- "Behind the Stacks" as first written could not be solved: a bolt's whole flight, bounces included, is 6 tiles and the Tome stood 7 away. A brute-force search over layouts found one where no straight throw from the start reaches it and a Bounce bolt does; the lesson now says exactly that
+- The cast preview said "Hits no one" for a spell whose whole point was the ground; it now lists terrain changes
+- The tutorial's swapped bolt kept the name "Ember Bolt"; tutorial spells now use generated names, so it becomes "Brine Spout"
+- A hidden browser pane pauses animation frames, which the live region waits on, so it looked empty during automated checks; in a visible window it announces normally, and component tests cover the announcements
+
+## M6 — Canvas renderer, animation and UI
+- [x] Renderer: a board scene built from state and overlays (pure), drawn onto a canvas in layers — vellum ground, terrain patterns, structures, highlights, units, intents, cursor, effects; procedural textures; theme read from the design tokens; device-pixel-ratio aware; repaints only on change
+- [x] DOM mirror: the focusable `application` element keeps its label, keys and announcements; a transparent grid of tile cells over the canvas carries hover, click and each tile's highlight, so pointer input and the existing tests need no canvas maths
+- [x] Battle and Arena draw intents, fixtures, stride paths and forecasts through the scene instead of SVG children
+- [x] Animation: a pure scheduler turning one action's events into a timeline of beats (cast, travel, impact, status, terrain, move, death); a player that interpolates on the canvas; skip and fast-forward; the next board key, click or shortcut finishes the animation first; reduced motion shows the same marks without movement
+- [x] Tactical View: flat icons, numbers and intent arrows, no animation — a toggle (button and V), not "hold Tab", which keyboard users need for focus
+- [x] Sigils (§5.3): outer ring by Form, inner pattern by Source, a notch per Behavior, a satellite rune per linked clause — on the grimoire, the Folio, the map's grimoire list and the battle's spell buttons
+- [x] App shell and layout pass: one header and page frame for every screen, one panel style, the battle side panel as a single hierarchy, typography on the design scale
+- [x] Tests: renderer draw calls through a recording 2D context, scene building, the animation scheduler; existing tests unchanged; browser verification at desktop and 375px in light and dark — 66 new web tests (scene, timeline, renderer, Board, playback hook, sigils, battle view controls) and 1 engine test; the 48 existing web tests pass unchanged. Browser: board, Tactical View, sigils and the new frame checked at desktop and 375px in light and dark; the board driven by keyboard alone. Animation motion was checked by instrumenting the canvas, because the preview pane throttles requestAnimationFrame to 1 fps when it is not on screen
+- [ ] ⏸ Review

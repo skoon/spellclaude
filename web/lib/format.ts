@@ -1,5 +1,51 @@
 import { SOURCES, STATUS_NAMES, TERRAIN_NAMES, type BattleState, type TacticsEvent } from '@engine/api';
 
+const REASONS: Readonly<Record<string, string>> = {
+  not_your_turn: 'not your turn',
+  not_enough_ap: 'not enough AP',
+  not_enough_mana: 'not enough mana',
+  on_cooldown: 'on cooldown',
+  invalid_spell: 'unfinished',
+  sealed: 'sealed',
+  redacted: 'redacted',
+  frozen: 'you are Frozen',
+  dead: 'you have fallen',
+  missing_glyphs: 'it uses glyphs you do not own',
+  satchel_full: 'the Satchel would hold more than 12 glyphs, so dismantle some first',
+  too_many_changes: 'a Margin Note allows one glyph added, removed or swapped, in one spell',
+  slot_count: 'the grimoire has the wrong number of slots',
+  rested_already: 'you have already rested here',
+  not_enough_insight: 'not enough Insight',
+  wrong_stage: 'that cannot be done from here',
+  not_reachable: 'that page is not reachable from where you stand',
+};
+
+/**
+ * Everything on one tile, in words: who stands there, what it is, and what
+ * lies on it. The board's cursor reads this out, so the board can be played
+ * without seeing it.
+ */
+export function describeTile(state: BattleState, at: { x: number; y: number }): string {
+  const tile = state.board.tiles[at.y * state.board.width + at.x];
+  if (!tile) return 'off the board';
+  const parts: string[] = [];
+  const unit = state.units.find((u) => u.alive && u.x === at.x && u.y === at.y);
+  if (unit) {
+    const statuses = Object.keys(unit.statuses).map((s) => STATUS_NAMES[s as keyof typeof STATUS_NAMES]);
+    parts.push(`${unit.name}, ${unit.hp} of ${unit.maxHp} HP${statuses.length ? `, ${statuses.join(', ')}` : ''}`);
+  }
+  const kind = { wall: 'wall', crate: 'crate', shelf: 'metal shelf', chasm: 'chasm', fixture: 'fixture', floor: null }[tile.kind];
+  if (kind) parts.push(kind);
+  if (tile.elevation > 0) parts.push(`raised ${tile.elevation}`);
+  if (tile.ground) parts.push(TERRAIN_NAMES[tile.ground.kind]);
+  if (tile.air) parts.push(`${TERRAIN_NAMES[tile.air.kind]} in the air`);
+  if (tile.structure) parts.push(`${SOURCES[tile.structure.source].name} wall`);
+  return parts.length > 0 ? parts.join('; ') : 'empty floor';
+}
+
+/** A rejection reason from the engine, in words. */
+export const reason = (r: string): string => REASONS[r] ?? r.replaceAll('_', ' ');
+
 const who = (state: BattleState, id: number): string => state.units.find((u) => u.id === id)?.name ?? `unit ${id}`;
 const at = (c: { x: number; y: number }): string => `(${c.x},${c.y})`;
 
@@ -97,7 +143,9 @@ export function narrate(state: BattleState, event: TacticsEvent): string | null 
     case 'phase':
       return event.phase === 'enemy' ? '— Enemy turn —' : null;
     case 'encounter.ended':
-      return event.outcome === 'victory' ? 'The room falls silent. Victory.' : 'The Apostate falls.';
+      return `${event.reason} ${event.outcome === 'victory' ? 'Victory.' : 'Defeat.'}`;
+    case 'tide.rose':
+      return `The tide rises: row ${event.row} floods.${event.nextRound ? ` It rises again in round ${event.nextRound}.` : ''}`;
     default:
       return null;
   }
