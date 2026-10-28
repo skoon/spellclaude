@@ -9,6 +9,7 @@ export type Sprites = ReadonlyMap<string, CanvasImageSource>;
 const NAMES = [
   'floor_1', 'floor_2', 'floor_3', 'floor_1_dark', 'floor_2_dark', 'floor_3_dark', 'floor_high', 'floor_high_dark',
   'wall', 'wall_dark', 'shelf', 'crate', 'lever', 'lever_used', 'brazier', 'brazier_used',
+  'puddle', 'ice', 'flames', 'charged', 'rubble', 'oil', 'ink', 'grate', 'curtain', 'chasm',
   'apostate', 'inkling', 'tide_acolyte', 'archivist_sentinel', 'bound_tome', 'drowned_lexicon', 'reliquary', 'dummy',
 ];
 

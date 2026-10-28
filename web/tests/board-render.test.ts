@@ -262,4 +262,20 @@ describe('renderScene', () => {
     expect(drawn(false)).toEqual(new Set(['wall', 'floor_1', 'floor_2', 'floor_3', 'floor_high', 'apostate']));
     expect(drawn(true).size).toBe(0);
   });
+
+  it('draws ground terrain and chasms as sprites when loaded, keeping the countdown ring', () => {
+    const state = start();
+    const tile = (x: number, y: number) => state.battle.board.tiles[y * state.battle.board.width + x]!;
+    tile(1, 1).ground = { kind: 'flames', remaining: 2, source: null, potency: 0, restores: null };
+    tile(2, 1).kind = 'chasm';
+    const sprites = new Map(['flames', 'chasm'].map((name) => [name, { name } as unknown as CanvasImageSource]));
+    const { ctx, calls } = recordingContext();
+    renderScene(ctx, { scene: sceneOf(state), cell: CELL, paint: PAINT, textures: TEXTURES, sprites });
+    const images = calls.filter((c) => c.name === 'drawImage');
+    expect(images.map((c) => [(c.args[0] as { name: string }).name, ...c.args.slice(1)])).toEqual([
+      ['chasm', 2 * CELL, 1 * CELL, CELL, CELL],
+      ['flames', 1 * CELL, 1 * CELL, CELL, CELL],
+    ]);
+    expect(calls.filter((c) => c.name === 'arc' && c.state.strokeStyle === 'ink')).toHaveLength(2);
+  });
 });

@@ -20,6 +20,11 @@ pal({
   t: "#2f8a8a", T: "#1d5e60", u: "#86d0c8",
   i: "#4a4278", I: "#6d64a6", j: "#2c2650",
   e: "#ffd866", E: "#f08a2c",
+  // terrain: water, ice, lightning, oil
+  W: "#2b5fa8e8", M: "#1f467f", H: "#9cc4ee",
+  C: "#e0f1f7", K: "#b3d8e6", J: "#6fa6c0",
+  L: "#7d5fe0", Q: "#ece4ff", N: "#6b4fc860",
+  Z: "#231d1ae8", l: "#8a6a3a",
 })
 ramps("kzAa", "DdSs", "nOo", "mFfq", "XxVv", "kRr", "kBbc", "kGg", "kYy", "kTtu", "kjiI")
 
@@ -88,6 +93,52 @@ sprite("crate", { w: 16, h: 16 },
   line(2, 13, 13, 2, "O", 2),
   box(1, 1, 14, 14, "n"), box(2, 2, 12, 12, "O"),
   px(3, 3, "y"), px(12, 3, "y"), px(3, 12, "y"), px(12, 12, "y"))
+
+// Ground terrain, drawn over the floor. Each keeps its legend motif (motifs.ts), so the board
+// still reads without colour: ripples, crosshatch, triangles, zigzags, blocks, sheen, dots, grid, bars.
+sprite("puddle", { w: 16, h: 16 },
+  rect(0, 0, 16, 16, "W"), ring(5, 5, 3, "H"), ring(12, 11, 2, "H"), hline(2, 13, 3, "M"), hline(10, 3, 3, "M"))
+sprite("ice", { w: 16, h: 16 }, (c) => {
+  c.rect(0, 0, 16, 16, "K")
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++) if ((x - y + 16) % 8 === 0 || (x + y) % 8 === 7) c.px(x, y, "J")
+  c.rect(2, 2, 3, 2, "C"), c.rect(10, 9, 3, 2, "C"), c.px(13, 3, "C")
+})
+sprite("flames", { w: 16, h: 16 },
+  rect(0, 12, 16, 4, "R"),
+  poly([0, 15, 4, 3, 8, 15], "E"), poly([2, 15, 4, 8, 6, 15], "e"),
+  poly([7, 15, 12, 5, 16, 15], "E"), poly([10, 15, 12, 10, 14, 15], "e"),
+  hline(0, 15, 16, "r"), px(4, 13, "w"), px(12, 13, "w"))
+sprite("charged", { w: 16, h: 16 },
+  rect(0, 0, 16, 16, "N"),
+  line(0, 9, 3, 5, "L", 2), line(3, 5, 7, 10, "L", 2), line(7, 10, 11, 5, "L", 2), line(11, 5, 15, 9, "L", 2),
+  line(0, 9, 3, 5, "Q"), line(3, 5, 7, 10, "Q"), line(7, 10, 11, 5, "Q"), line(11, 5, 15, 9, "Q"))
+sprite("_chunk", "sss\nsSd")
+sprite("_block", "ssss\nsSSS\nsSSd\nSddd")
+sprite("rubble", { w: 14, h: 14, outline: "d" },
+  stamp("_block", 0, 1), stamp("_chunk", 7, 0), stamp("_block", 9, 7), stamp("_chunk", 2, 9), stamp("_chunk", 6, 11), px(12, 2, "S"))
+sprite("oil", { w: 16, h: 16 }, (c) => {
+  c.rect(0, 0, 16, 16, "Z")
+  for (let x = 0; x < 16; x++) {
+    const y = Math.round(Math.sin((x / 16) * Math.PI * 2) * 2)
+    c.px(x, 5 - y, "l"), c.px(x, 12 - y, "I")
+  }
+})
+sprite("ink", { w: 16, h: 16 }, (c) => {
+  c.rect(0, 0, 16, 16, "j")
+  for (let y = 1; y < 16; y += 5) for (let x = (y % 2 ? 1 : 3); x < 16; x += 5) c.rect(x, y, 2, 2, "I")
+})
+sprite("grate", { w: 16, h: 16 }, (c) => {
+  c.rect(0, 0, 16, 16, "X")
+  for (const at of [3, 11]) c.rect(at, 0, 2, 16, "A"), c.rect(0, at, 16, 2, "A"), c.vline(at, 0, 16, "a"), c.hline(0, at, 16, "a")
+})
+sprite("curtain", { w: 16, h: 16 }, (c) => {
+  c.rect(0, 0, 16, 16, "#b8392f40")
+  for (let x = 2; x < 16; x += 6) c.rect(x, 0, 2, 16, "#b8392fc8"), c.vline(x, 0, 16, "#e2837ac8")
+})
+
+// A drop: the lip of the floor, then dark.
+sprite("chasm", { w: 16, h: 16 }, rect(0, 0, 16, 16, "h"), hline(0, 0, 16, "D"))
 
 // Fixtures, drawn over a floor tile.
 sprite("_lever_base", { w: 14, h: 14 },

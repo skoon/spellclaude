@@ -124,10 +124,13 @@ const ground: Draw = (ctx, input) => {
         if (!scene.tactical) withTexture(ctx, input, 'stone', tile, () => ctx.fillRect(x, y, cell, cell));
         break;
       }
-      case 'chasm':
+      case 'chasm': {
+        const chasm = sprite(input, 'chasm');
         ctx.fillStyle = paint.ink;
-        ctx.fillRect(x, y, cell, cell);
+        if (chasm) ctx.drawImage(chasm, x, y, cell, cell);
+        else ctx.fillRect(x, y, cell, cell);
         break;
+      }
       default: {
         const floor = floorSprite(input, tile);
         ctx.fillStyle = tile.elevation > 0 || tile.kind === 'fixture' ? paint.surfaceSunk : paint.surface;
@@ -191,7 +194,18 @@ const terrain: Draw = (ctx, input) => {
   for (const tile of scene.tiles) {
     const x = tile.x * cell;
     const y = tile.y * cell;
-    if (tile.ground) {
+    const ground = tile.ground && sprite(input, tile.ground);
+    if (ground) {
+      ctx.drawImage(ground, x, y, cell, cell);
+      if (tile.groundTurns !== null) {
+        // A plate under the ring: the sprite may be as dark as the ink.
+        ctx.fillStyle = paint.surface;
+        ctx.globalAlpha = 0.85;
+        ctx.fillRect(x + 1, y + cell - 15, 14, 14);
+        ctx.globalAlpha = 1;
+        durationRing(ctx, paint, { x: x + 8, y: y + cell - 8 }, tile.groundTurns);
+      }
+    } else if (tile.ground) {
       ctx.globalAlpha = scene.tactical ? 0.5 : 0.35;
       ctx.fillStyle = groundColour(paint, tile.ground);
       ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
