@@ -32,3 +32,136 @@
   text-transform: uppercase;
   color: var(--ink-soft);
 }
+
+/* The help sheet (Help.tsx): a button always in the corner, and the dialog it opens. */
+.open {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  padding: 6px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px rgb(20 25 34 / 0.15);
+  cursor: pointer;
+}
+
+.open kbd,
+.sheet kbd {
+  font: var(--text-label) var(--mono);
+  padding: 0 4px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  color: var(--ink-soft);
+}
+
+.sheet {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 20px 24px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+}
+
+.sheet::backdrop {
+  background: rgb(20 25 34 / 0.45);
+}
+
+.top {
+  position: sticky;
+  top: -20px;
+  margin: -20px -24px 0;
+  padding: 16px 24px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+}
+
+.top h2 {
+  margin: 0;
+  font: 400 var(--text-display)/1.2 var(--display);
+}
+
+.top button {
+  padding: 5px 10px;
+  background: var(--ground);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.sheet section {
+  margin-top: 18px;
+}
+
+.sheet h3 {
+  margin: 0 0 8px;
+  font: 600 var(--text-label)/1.2 var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.sheet p {
+  margin: 8px 0;
+  max-width: 68ch;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 24px;
+}
+
+.where {
+  margin: 0 0 4px;
+  font: 600 var(--text-small)/1.4 var(--sans);
+}
+
+.keys,
+.terms {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+
+/* Keys and their actions in two aligned columns, the key column as wide as its longest key. */
+.keys {
+  grid-template-columns: max-content 1fr;
+  column-gap: 12px;
+}
+
+.keys > div {
+  display: contents;
+}
+
+.terms > div {
+  display: grid;
+  grid-template-columns: 11em 1fr;
+  gap: 12px;
+}
+
+.keys dt,
+.terms dt {
+  font-weight: 600;
+}
+
+.keys dd,
+.terms dd {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 560px) {
+  .terms > div {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

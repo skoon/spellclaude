@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Announcer, useAnnounce } from '../announcer';
 import { Battle } from '../battle/Battle';
 import { Codex } from '../expedition/Codex';
+import { Help } from '../help/Help';
 import { Run } from '../expedition/Run';
 import { Title } from '../expedition/Title';
 import { Scriptorium } from '../scriptorium/Scriptorium';
@@ -34,6 +35,7 @@ export function App() {
   return (
     <Announcer>
       <Shell />
+      <Help />
     </Announcer>
   );
 }
