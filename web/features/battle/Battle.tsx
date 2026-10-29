@@ -136,8 +136,8 @@ function Encounter({ start, act: perform, eyebrow, restart: begin, onLeave, onCo
     return encounter.intents.flatMap((before) => {
       const next = after.state.intents.find((i) => i.unit === before.unit);
       const name = battle.units.find((u) => u.id === before.unit)!.name;
-      if (!next) return [`${name}'s intent would be cancelled.`];
-      if (JSON.stringify(next.affected) !== JSON.stringify(before.affected) || next.kind !== before.kind) return [`${name}: ${next.description}`];
+      if (!next) return [{ unit: before.unit, line: `${name}'s intent would be cancelled.` }];
+      if (JSON.stringify(next.affected) !== JSON.stringify(before.affected) || next.kind !== before.kind) return [{ unit: before.unit, line: `${name}: ${next.description}` }];
       return [];
     });
   }, [mode, castPreview, encounter, cursor, battle.units]);
@@ -379,8 +379,8 @@ function Encounter({ start, act: perform, eyebrow, restart: begin, onLeave, onCo
                   ))}
                 </ul>
                 {castPreview.paradox.chance > 0 && <p className={styles.paradox}>Paradox {Math.round(castPreview.paradox.chance * 100)}%</p>}
-                {intentShifts.map((line) => (
-                  <p key={line} className={styles.shift}>
+                {intentShifts.map(({ unit, line }) => (
+                  <p key={unit} className={styles.shift}>
                     {line}
                   </p>
                 ))}
