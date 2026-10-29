@@ -67,7 +67,15 @@
   gap: 10px;
 }
 
+/*
+ * A fixed height: the forecast changes on every hover, and if it changed the
+ * page's height, a page scrolled to the bottom would scroll, moving the board
+ * under the pointer onto another tile, which changes the forecast again.
+ */
 .forecast {
+  height: 12em;
+  margin: 0;
+  overflow-y: auto;
   font-size: var(--text-body);
 }
 
