@@ -31,5 +31,6 @@ export function loadSprites(): Promise<Sprites> {
   return loading;
 }
 
-/** A unit's sprite name: its name in snake case; the Testing Arena's "You" is the Apostate. */
-export const unitSprite = (name: string): string => (name === 'You' ? 'apostate' : name.toLowerCase().replace(/ /g, '_'));
+/** A unit's sprite name: its name in snake case; the Testing Arena's "You" is the Apostate, and every dummy ("Frozen dummy"…) is a dummy. */
+export const unitSprite = (name: string): string =>
+  name === 'You' ? 'apostate' : /dummy$/i.test(name) ? 'dummy' : name.toLowerCase().replace(/ /g, '_');
