@@ -8,14 +8,15 @@ import { makeCtx } from '../tactics/context';
 import type { TacticsEvent } from '../tactics/events';
 import { ARENA_LESSON, OPENING_LESSON, SCRIPTORIUM_LESSON, TUTORIAL_KIT, reveal, revealForGlyphs, type Feature } from './apprentice';
 import { emptyRecord, knowGlyphs, newProfile, record, recordEvents, recordGlyphs, recordWarden } from './codex';
-import { DISCIPLINES, DISCOVERIES, GRIMOIRE_SLOTS, SCRIPTORIUM_REST, STARTING_HP, type DiscoveryEvent } from './content';
+import { CACHE_CHOICES, DISCIPLINES, DISCOVERIES, GRIMOIRE_SLOTS, MERCHANT, SCRIPTORIUM_REST, STARTING_HP, STYLE, type DiscoveryEvent } from './content';
 import { buildEncounter } from './encounters';
-import { DISMANTLE_INK, SATCHEL_LIMIT, checkMarginNote, checkRewrite, glyphsOf, type RewriteRejection } from './inventory';
+import { DISMANTLE_INK, SATCHEL_LIMIT, checkMarginNote, checkRewrite, glyphKey, glyphsOf, type RewriteRejection } from './inventory';
 import { choices, generateMap, nodeById } from './map';
 import { postMortem } from './postmortem';
 import { drawGlyph, rollLoot } from './rewards';
 import { OPENING_FIGHTS } from './scripted';
-import { SCHEMA_VERSION, type DisciplineId, type ExpeditionState, type MapNode, type Session, type Stage } from './types';
+import type { EncounterState } from '../encounter/types';
+import { SCHEMA_VERSION, type Bounty, type DisciplineId, type ExpeditionState, type MapNode, type Session, type Stage, type StyleTally, type Ware } from './types';
 
 /**
  * The expedition (GAME_DESIGN.md §4.1): a pure state machine over `Session`.
@@ -36,6 +37,8 @@ export type RunRejection =
   | 'no_such_option'
   | 'satchel_full'
   | 'bad_dismantle'
+  | 'not_enough_ink'
+  | 'sold_out'
   | RewriteRejection
   | EncounterRejection;
 
@@ -117,6 +120,7 @@ export function startExpedition(session: Session, discipline: DisciplineId, seed
     apprentice,
     fights: 0,
     lesson: apprentice ? OPENING_LESSON : null,
+    style: null,
   };
   // Returning players see the whole grammar by default; they can turn it back off.
   if (session.profile.runs === 1) next.profile.fullGrammar = true;
@@ -147,10 +151,9 @@ export function enterNode(session: Session, nodeId: string): RunStep {
       case 'skirmish':
       case 'elite':
       case 'warden': {
-        const scripted = openingFight(run, node);
-        const setup = { node, seed: run.seed, grimoire: run.grimoire, hp: run.hp, maxHp: run.maxHp };
-        const encounter = scripted ? scripted.build(setup) : buildEncounter(setup);
+        const encounter = encounterFor(run, node);
         run.fights += 1;
+        run.style = { startHp: run.hp, extraKills: 0, reactions: 0 };
         const { ctx, events: started } = makeCtx(encounter.battle, events);
         startEncounter(ctx, encounter);
         for (const unit of encounter.battle.units) if (unit.team === 'hostile') record(next.profile, run, 'enemies', unit.name);
@@ -172,9 +175,57 @@ export function enterNode(session: Session, nodeId: string): RunStep {
           run.lesson = SCRIPTORIUM_LESSON;
         }
         return null;
+      case 'merchant':
+        run.stage = { kind: 'merchant', node: node.id, wares: merchantWares(run.seed, node) };
+        return null;
+      case 'cache':
+        run.stage = { kind: 'cache', node: node.id, glyphs: cacheGlyphs(run.seed, node) };
+        return null;
     }
   });
 }
+
+/** The fight waiting at a node: scripted for an Apprentice's opening, otherwise built from the node's seed. */
+function encounterFor(run: ExpeditionState, node: MapNode): EncounterState {
+  const scripted = openingFight(run, node);
+  const setup = { node, seed: run.seed, grimoire: run.grimoire, hp: run.hp, maxHp: run.maxHp };
+  return scripted ? scripted.build(setup) : buildEncounter(setup);
+}
+
+const FIGHTS: readonly MapNode['kind'][] = ['skirmish', 'elite', 'warden'];
+
+/**
+ * Scouting: who waits at a node you could walk to next, as unit names. The
+ * fight is built exactly as entering would build it, so the list is the truth.
+ * Empty for anything that is not a fight.
+ */
+export function scoutNode(run: ExpeditionState, nodeId: string): string[] {
+  const node = nodeById(run.map, nodeId);
+  if (!FIGHTS.includes(node.kind)) return [];
+  return encounterFor(run, node).battle.units.filter((u) => u.team === 'hostile').map((u) => u.name);
+}
+
+/** Distinct glyphs from one seed stream, the first `rare` of them from the rare pool. */
+function distinctGlyphs(rng: Rng, count: number, rare: number): Glyph[] {
+  const out: Glyph[] = [];
+  for (let tries = 0; out.length < count; tries++) {
+    if (tries > 100) throw new Error(`Could not draw ${count} distinct glyphs`);
+    const glyph = drawGlyph(rng, out.length < rare);
+    if (!out.some((g) => glyphKey(g) === glyphKey(glyph))) out.push(glyph);
+  }
+  return out;
+}
+
+function merchantWares(seed: string, node: MapNode): Ware[] {
+  const [rare, ...commons] = distinctGlyphs(new Rng(`${seed}::merchant:${node.id}`), 3, 1);
+  return [
+    ...commons.map((glyph): Ware => ({ kind: 'glyph', glyph, price: MERCHANT.common, sold: false })),
+    { kind: 'glyph', glyph: rare!, price: MERCHANT.rare, sold: false },
+    { kind: 'draught', heal: MERCHANT.draught.heal, price: MERCHANT.draught.price, sold: false },
+  ];
+}
+
+const cacheGlyphs = (seed: string, node: MapNode): Glyph[] => distinctGlyphs(new Rng(`${seed}::cache:${node.id}`), CACHE_CHOICES, 1);
 
 /** An Apprentice run's first three fights are the scripted lessons, whatever the map says. The Warden never is. */
 function openingFight(run: ExpeditionState, node: MapNode) {
@@ -187,14 +238,18 @@ function openingFight(run: ExpeditionState, node: MapNode) {
 export function encounterAction(session: Session, action: EncounterAction): RunStep {
   return withRun(session, ['encounter'], (next, events) => {
     const run = next.run;
-    const step = encounterAct(run.encounter!, action);
+    const before = run.encounter!;
+    const step = encounterAct(before, action);
     if (step.rejection) return step.rejection;
+    if (run.style) tally(run.style, before, action, step.events);
     events.push(...step.events);
     run.encounter = step.state;
     recordEvents(next.profile, run, step.events);
     const player = step.state.battle.units.find((u) => u.id === step.state.player)!;
     run.hp = Math.max(0, player.hp);
 
+    const style = run.style;
+    if (step.state.outcome !== null) run.style = null;
     if (step.state.outcome === 'defeat') {
       run.postmortem = postMortem(step.state, step.events);
       run.stage = { kind: 'over', outcome: 'defeat' };
@@ -208,7 +263,9 @@ export function encounterAction(session: Session, action: EncounterAction): RunS
         // `fights` has already counted this one.
         const scripted = run.apprentice ? OPENING_FIGHTS[run.fights - 1] : undefined;
         const loot = scripted ? scripted.loot : rollLoot(run.seed, node);
-        run.stage = { kind: 'loot', node: node.id, ink: loot.ink, glyphs: [...loot.glyphs], then: 'margin_note' };
+        if (!style) throw new Error('A fight was won without a style tally');
+        const bounty = styleBounty(style, run.hp);
+        run.stage = { kind: 'loot', node: node.id, ink: loot.ink, glyphs: [...loot.glyphs], then: 'margin_note', bounty };
         if (scripted && run.fights === OPENING_FIGHTS.length) {
           reveal(next.profile, ['links', 'arena']);
           run.lesson = ARENA_LESSON;
@@ -217,6 +274,27 @@ export function encounterAction(session: Session, action: EncounterAction): RunS
     }
     return null;
   });
+}
+
+/** Count what this action showed: kills past the first in one cast, and terrain reactions during your own turn. */
+function tally(style: StyleTally, before: EncounterState, action: EncounterAction, events: readonly TacticsEvent[]): void {
+  if (action.kind === 'end_turn') return;
+  const hostile = new Set(before.battle.units.filter((u) => u.team === 'hostile').map((u) => u.id));
+  if (action.kind === 'cast') {
+    const kills = events.filter((e) => e.kind === 'died' && hostile.has(e.unit)).length;
+    style.extraKills += Math.max(0, kills - 1);
+  }
+  style.reactions += events.filter((e) => e.kind === 'terrain.reacted').length;
+}
+
+/** The style bounty for a won fight, one line per thing done well. */
+export function styleBounty(style: StyleTally, endHp: number): Bounty[] {
+  const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const out: Bounty[] = [];
+  if (style.extraKills > 0) out.push({ reason: `${plural(style.extraKills, 'extra kill')} in a single cast`, ink: style.extraKills * STYLE.extraKill });
+  if (style.reactions > 0) out.push({ reason: `${plural(style.reactions, 'terrain reaction')} set off`, ink: Math.min(STYLE.reactionCap, style.reactions * STYLE.reaction) });
+  if (endHp >= style.startHp) out.push({ reason: 'Won without losing HP', ink: STYLE.untouched });
+  return out;
 }
 
 // ---------------------------------------------------------- between fights
@@ -238,7 +316,7 @@ export function takeLoot(session: Session, dismantle: readonly number[] = []): R
     recordGlyphs(next.profile, run, loot.glyphs);
     revealForGlyphs(next.profile, loot.glyphs);
     run.satchel = kept;
-    run.ink += loot.ink + unique.size * DISMANTLE_INK;
+    run.ink += loot.ink + loot.bounty.reduce((sum, b) => sum + b.ink, 0) + unique.size * DISMANTLE_INK;
     run.encounter = null;
     run.stage = loot.then === 'margin_note' ? { kind: 'margin_note' } : { kind: 'map' };
     return null;
@@ -266,7 +344,7 @@ export const skipMarginNote = (session: Session): RunStep =>
 
 /** Break a loose glyph down into Ink. Whenever the run is at rest between fights. */
 export const dismantleGlyph = (session: Session, index: number): RunStep =>
-  withRun(session, ['map', 'margin_note', 'scriptorium'], (next) => {
+  withRun(session, ['map', 'margin_note', 'scriptorium', 'merchant'], (next) => {
     const run = next.run;
     if (!Number.isInteger(index) || index < 0 || index >= run.satchel.length) return 'bad_dismantle';
     run.satchel.splice(index, 1);
@@ -312,7 +390,7 @@ export function chooseDiscovery(session: Session, option: number): RunStep {
           break;
       }
     }
-    run.stage = glyphs.length > 0 || ink > 0 ? { kind: 'loot', node: stage.node, ink, glyphs, then: 'map' } : { kind: 'map' };
+    run.stage = glyphs.length > 0 || ink > 0 ? { kind: 'loot', node: stage.node, ink, glyphs, then: 'map', bounty: [] } : { kind: 'map' };
     return null;
   });
 }
@@ -350,5 +428,45 @@ export const rewriteGrimoire = (session: Session, grimoire: readonly Incantation
 export const leaveScriptorium = (session: Session): RunStep =>
   withRun(session, ['scriptorium'], (next) => {
     next.run.stage = { kind: 'map' };
+    return null;
+  });
+
+// ------------------------------------------------------ Merchant and Cache
+
+/** Buy one ware: a glyph goes to the Satchel, a draught heals at once. */
+export const buyWare = (session: Session, index: number): RunStep =>
+  withRun(session, ['merchant'], (next) => {
+    const run = next.run;
+    const ware = (run.stage as Extract<Stage, { kind: 'merchant' }>).wares[index];
+    if (!ware) return 'no_such_option';
+    if (ware.sold) return 'sold_out';
+    if (run.ink < ware.price) return 'not_enough_ink';
+    if (ware.kind === 'glyph') {
+      if (run.satchel.length >= SATCHEL_LIMIT) return 'satchel_full';
+      run.satchel.push({ ...ware.glyph });
+      recordGlyphs(next.profile, run, [ware.glyph]);
+      revealForGlyphs(next.profile, [ware.glyph]);
+    } else {
+      run.hp = Math.min(run.maxHp, run.hp + ware.heal);
+    }
+    run.ink -= ware.price;
+    ware.sold = true;
+    return null;
+  });
+
+export const leaveMerchant = (session: Session): RunStep =>
+  withRun(session, ['merchant'], (next) => {
+    next.run.stage = { kind: 'map' };
+    return null;
+  });
+
+/** Keep one glyph from a Sealed Cache. It arrives through the loot screen, which handles a full Satchel. */
+export const chooseCache = (session: Session, index: number): RunStep =>
+  withRun(session, ['cache'], (next) => {
+    const run = next.run;
+    const stage = run.stage as Extract<Stage, { kind: 'cache' }>;
+    const glyph = stage.glyphs[index];
+    if (!glyph) return 'no_such_option';
+    run.stage = { kind: 'loot', node: stage.node, ink: 0, glyphs: [glyph], then: 'map', bounty: [] };
     return null;
   });

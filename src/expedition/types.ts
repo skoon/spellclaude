@@ -11,13 +11,13 @@ import type { TacticsEvent } from '../tactics/events';
  */
 
 /** Bumped whenever saved state changes shape; older saves are refused, never half-read. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type FolioId = 'drowned_archive';
 
 export type DisciplineId = 'hearthwright' | 'tidebinder';
 
-export type NodeKind = 'skirmish' | 'elite' | 'discovery' | 'scriptorium' | 'warden';
+export type NodeKind = 'skirmish' | 'elite' | 'discovery' | 'scriptorium' | 'merchant' | 'cache' | 'warden';
 
 export interface MapNode {
   id: string;
@@ -35,11 +35,34 @@ export interface FolioMap {
   nodes: MapNode[];
 }
 
+/** Something a Merchant sells: a glyph, or a healing draught. Each is sold once. */
+export type Ware =
+  | { kind: 'glyph'; glyph: Glyph; price: number; sold: boolean }
+  | { kind: 'draught'; heal: number; price: number; sold: boolean };
+
+/** One line of the style bounty a fight paid, on top of its loot. */
+export interface Bounty {
+  reason: string;
+  ink: number;
+}
+
+/** What the current fight has shown so far, for the style bounty. */
+export interface StyleTally {
+  /** HP when the fight began. */
+  startHp: number;
+  /** Kills past the first, summed over every single cast. */
+  extraKills: number;
+  /** Terrain reactions set off during your own actions. */
+  reactions: number;
+}
+
 /** Where the run is between clicks. Every screen of the expedition is one of these. */
 export type Stage =
   | { kind: 'map' }
   | { kind: 'encounter'; node: string }
-  | { kind: 'loot'; node: string; ink: number; glyphs: Glyph[]; then: 'margin_note' | 'map' }
+  | { kind: 'loot'; node: string; ink: number; glyphs: Glyph[]; then: 'margin_note' | 'map'; bounty: Bounty[] }
+  | { kind: 'merchant'; node: string; wares: Ware[] }
+  | { kind: 'cache'; node: string; glyphs: Glyph[] }
   | { kind: 'margin_note' }
   | { kind: 'discovery'; node: string; event: string }
   | { kind: 'scriptorium'; node: string; rested: boolean }
@@ -93,6 +116,8 @@ export interface ExpeditionState {
   fights: number;
   /** What the current screen teaches, if anything. */
   lesson: string | null;
+  /** The current fight's style tally; `null` outside a fight. */
+  style: StyleTally | null;
 }
 
 export interface Profile {

@@ -319,3 +319,49 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* ------------------------------------------------------------ turn banners */
+
+.stage {
+  position: relative;
+}
+
+.banner {
+  position: absolute;
+  z-index: 2;
+  top: 38%;
+  left: 0;
+  right: 0;
+  padding: 10px 16px;
+  text-align: center;
+  font: 600 var(--text-display) / 1.2 var(--display);
+  letter-spacing: 0.04em;
+  color: var(--surface);
+  background: linear-gradient(90deg, transparent, var(--banner) 18%, var(--banner) 82%, transparent);
+  pointer-events: none;
+  animation: sweep 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+.banner[data-side='you'] {
+  --banner: color-mix(in srgb, var(--lapis) 88%, transparent);
+}
+
+.banner[data-side='archive'] {
+  --banner: color-mix(in srgb, var(--rubric) 88%, transparent);
+}
+
+@keyframes sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-30%);
+  }
+  20%,
+  70% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(30%);
+  }
+}

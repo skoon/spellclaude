@@ -1,7 +1,7 @@
 import { SLICE_SPELLS, beginReadingRoom, type EncounterState } from '@engine/api';
 import { describe, expect, it } from 'vitest';
 import type { Paint } from '@/features/board/paint';
-import { LAYERS, renderScene, type Layer, type TraceEvent } from '@/features/board/render';
+import { LAYERS, healthPips, renderScene, type Layer, type TraceEvent } from '@/features/board/render';
 import { buildScene, type Overlays, type Scene } from '@/features/board/scene';
 import { makeTextures } from '@/features/board/textures';
 import type { Frame } from '@/features/board/timeline';
@@ -55,7 +55,7 @@ function draw(scene: Scene, frame: Frame | null = null) {
 }
 
 const texts = (calls: readonly Call[]) => calls.filter((c) => c.name === 'fillText').map((c) => c.args[0]);
-const frame = (partial: Partial<Frame>): Frame => ({ positions: new Map(), ghosts: [], marks: [], motion: true, ...partial });
+const frame = (partial: Partial<Frame>): Frame => ({ positions: new Map(), ghosts: [], marks: [], motion: true, hits: new Map(), shake: 0, ...partial });
 
 describe('renderScene', () => {
   it('clears the board, then paints every layer in order, each in its own save/restore', () => {
@@ -79,7 +79,7 @@ describe('renderScene', () => {
     expect(units).toEqual([1, 2, 3, 4, 5, 7, 8].map((unit) => ({ unit, ghost: false })));
   });
 
-  it('draws a dying unit as a fading ghost beneath the living', () => {
+  it('draws a dying unit as a fading ghost beneath the living, sinking into a blot of ink', () => {
     const state = start();
     const inkling = sceneOf(state).units.find((u) => u.id === 6)!;
     state.battle.units.find((u) => u.id === 6)!.alive = false;
@@ -87,8 +87,9 @@ describe('renderScene', () => {
 
     expect(units[0]).toEqual({ unit: 6, ghost: true });
     expect(units.filter((u) => u.unit === 6)).toHaveLength(1);
-    const firstFill = inLayer('units').find((c) => c.name === 'fill');
-    expect(firstFill!.state.globalAlpha).toBe(0.4);
+    const fills = inLayer('units').filter((c) => c.name === 'fill');
+    expect(fills[0]!.state.globalAlpha).toBeCloseTo(0.7); // the blot, spreading as the unit fades
+    expect(fills[1]!.state.globalAlpha).toBe(0.4); // the unit itself
   });
 
   it('draws a unit where the animation has it, mid-slide', () => {
@@ -277,5 +278,54 @@ describe('renderScene', () => {
       ['flames', 1 * CELL, 1 * CELL, CELL, CELL],
     ]);
     expect(calls.filter((c) => c.name === 'arc' && c.state.strokeStyle === 'ink')).toHaveLength(2);
+  });
+
+  it('lights the painted page: a warm glow on fire, a vignette over the board; Tactical View has neither', () => {
+    const state = start();
+    state.battle.board.tiles[1 * state.battle.board.width + 1]!.ground = { kind: 'flames', remaining: 3, source: null, potency: 0, restores: null };
+    const gradients = (tactical: boolean) => draw(sceneOf(state, { tactical })).inLayer('lighting').filter((c) => c.name === 'createRadialGradient');
+    const painted = gradients(false);
+    expect(painted).toHaveLength(2);
+    expect(painted[0]!.args.slice(0, 2)).toEqual([1.5 * CELL, 1.5 * CELL]); // the fire's glow, centred on its tile
+    expect(gradients(true)).toHaveLength(0);
+  });
+
+  it('stands walls up: a shadowed face and a shadow on the floor below an open edge', () => {
+    const { inLayer } = draw(sceneOf(start()));
+    const shade = inLayer('ground').filter((c) => c.name === 'fillRect' && c.state.fillStyle === '#0b0a10');
+    expect(shade.length).toBeGreaterThan(0);
+    expect(draw(sceneOf(start(), { tactical: true })).inLayer('ground').some((c) => c.name === 'fillRect' && c.state.fillStyle === '#0b0a10')).toBe(false);
+  });
+
+  it('shows health as pips: one per share of max HP, at most ten, coloured by how much is left', () => {
+    const pips = (hp: number, maxHp: number) => {
+      const { ctx, calls } = recordingContext();
+      healthPips(ctx, PAINT, { ...sceneOf(start()).units[0]!, hp, maxHp }, 0, 0, CELL);
+      return calls.filter((c) => c.name === 'fillRect').slice(1).map((c) => c.state.fillStyle);
+    };
+    expect(pips(5, 5)).toEqual(Array(5).fill('ok'));
+    expect(pips(2, 5)).toEqual(['amber', 'amber', 'ruleStrong', 'ruleStrong', 'ruleStrong']);
+    expect(pips(30, 30)).toHaveLength(10);
+    expect(pips(6, 30)).toEqual([...Array(2).fill('rubric'), ...Array(8).fill('ruleStrong')]);
+    expect(pips(0, 30).every((f) => f === 'ruleStrong')).toBe(true);
+  });
+
+  it('flashes a unit just hit, and shakes the board for a big hit but never the cursor', () => {
+    const state = start();
+    const sprites = new Map([['apostate', { name: 'apostate' } as unknown as CanvasImageSource]]);
+    const { ctx, calls } = recordingContext();
+    renderScene(ctx, { scene: sceneOf(state), cell: CELL, paint: PAINT, textures: TEXTURES, sprites, frame: frame({ hits: new Map([[1, 1]]), shake: 0.05 }) });
+    const apostate = calls.find((c) => c.name === 'drawImage' && (c.args[0] as { name: string }).name === 'apostate')!;
+    expect(apostate.state.filter).toMatch(/brightness/);
+    expect(calls.filter((c) => c.name === 'translate')).toHaveLength(LAYERS.length - 1);
+  });
+
+  it('leaves a trail in the spell’s Source behind a bolt in flight, only when it moves', () => {
+    const travel = (motion: boolean) =>
+      draw(sceneOf(start()), frame({ motion, marks: [{ kind: 'travel', from: { x: 0, y: 0 }, to: { x: 6, y: 0 }, progress: 0.8, source: 'fire' }] }))
+        .inLayer('effects')
+        .filter((c) => c.name === 'fill' && c.state.fillStyle === 'src-fire');
+    expect(travel(true).length).toBeGreaterThan(3);
+    expect(travel(false)).toHaveLength(1); // the head alone
   });
 });

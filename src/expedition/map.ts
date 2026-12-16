@@ -2,26 +2,46 @@ import { Rng } from '../core/rng';
 import type { FolioMap, MapNode, NodeKind } from './types';
 
 /**
- * The Folio map (GAME_DESIGN.md §4.1): seven layers — an entry fight, five
- * layers of choice, and the Warden. Generated from a seed, then checked
- * against the design's path rules; a seed that fails tries again with the
- * next attempt number, so every seed still yields exactly one map.
+ * The Folio map (GAME_DESIGN.md §4.1): eleven layers — an entry fight, nine
+ * layers of choice, and the Warden. Built from a seed, then repaired layer by
+ * layer so every path keeps the design's rules (a Scriptorium in reach, one
+ * Merchant at most, no Elites back to back). The attempt loop stays as a
+ * guard: a map that still fails validation is rebuilt from the next attempt.
  */
 
-export const FOLIO_LAYERS = 7;
-const MIN_WIDTH = 2;
-const MAX_WIDTH = 4;
-const MAX_ATTEMPTS = 500;
-/** Along any path, you are never more than this many layers from a Scriptorium (or the entry, or the Warden). */
-export const SCRIPTORIUM_SPACING = 3;
+export const FOLIO_LAYERS = 11;
+const MIN_WIDTH = 3;
+const MAX_WIDTH = 5;
+const MAX_ATTEMPTS = 50;
+/**
+ * The chance each node tries for an extra link on each side, on top of the
+ * staircase. Links that never cross can number at most the two layers' widths
+ * less one, so a little under half the nodes can fork; this gets close to that.
+ */
+const EXTRA_LINK_CHANCE = 0.85;
+/**
+ * Along any path, you are never more than this many layers from a Scriptorium
+ * (or the entry, or the Warden). 4 rather than §4.1's 3: over eleven layers, 3
+ * would turn a third of every route into Scriptoriums.
+ */
+export const SCRIPTORIUM_SPACING = 4;
 
-/** §4.1 weights for the node kinds this slice has. Merchant and Experiment are deferred (§9.1). */
+/** §4.1 weights. Experiment is still deferred (§9.1); the Sealed Cache is M7's. */
 const CHOICE_WEIGHTS: readonly { item: NodeKind; weight: number }[] = [
   { item: 'skirmish', weight: 40 },
   { item: 'discovery', weight: 15 },
-  { item: 'scriptorium', weight: 12 },
+  // Low because the repair adds every Scriptorium the spacing rule needs; most come from there.
+  { item: 'scriptorium', weight: 4 },
   { item: 'elite', weight: 10 },
+  { item: 'merchant', weight: 8 },
+  { item: 'cache', weight: 8 },
 ];
+
+/** Nothing to buy and nothing to guard on layer 1: no Elite, no Merchant. */
+const FIRST_CHOICE = CHOICE_WEIGHTS.filter((w) => w.item !== 'elite' && w.item !== 'merchant');
+
+/** Places where your route stops for a Scriptorium, for the spacing rule. */
+const isStop = (n: MapNode, last: number): boolean => n.layer === 0 || n.layer === last || n.kind === 'scriptorium';
 
 export function generateMap(seed: string): FolioMap {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -42,18 +62,21 @@ function buildMap(rng: Rng): FolioMap {
     }
   });
   for (let layer = 0; layer < FOLIO_LAYERS - 1; layer++) {
-    for (const [from, to] of staircase(rng, widths[layer]!, widths[layer + 1]!)) {
+    const edges = withExtraLinks(rng, staircase(rng, widths[layer]!, widths[layer + 1]!), widths[layer]!, widths[layer + 1]!);
+    for (const [from, to] of edges) {
       nodes.find((n) => n.id === nodeId(layer, from))!.next.push(nodeId(layer + 1, to));
     }
   }
-  return { layers: FOLIO_LAYERS, nodes };
+  for (const node of nodes) node.next.sort();
+  const map = { layers: FOLIO_LAYERS, nodes };
+  repair(map);
+  return map;
 }
 
 function kindFor(rng: Rng, layer: number): NodeKind {
   if (layer === 0) return 'skirmish';
   if (layer === FOLIO_LAYERS - 1) return 'warden';
-  const weights = layer === 1 ? CHOICE_WEIGHTS.filter((w) => w.item !== 'elite') : CHOICE_WEIGHTS;
-  return rng.weighted(weights);
+  return rng.weighted(layer === 1 ? FIRST_CHOICE : CHOICE_WEIGHTS);
 }
 
 /**
@@ -72,6 +95,73 @@ function staircase(rng: Rng, from: number, to: number): [number, number][] {
     edges.push([i, j]);
   }
   return edges;
+}
+
+const crosses = ([a, b]: readonly [number, number], [c, d]: readonly [number, number]): boolean => (a < c && b > d) || (a > c && b < d);
+
+/** More ways on: each node may reach one column further to either side, kept only if the link crosses nothing. */
+function withExtraLinks(rng: Rng, edges: [number, number][], from: number, to: number): [number, number][] {
+  const out = [...edges];
+  for (let i = 0; i < from; i++) {
+    for (const side of [-1, 1] as const) {
+      if (!rng.chance(EXTRA_LINK_CHANCE)) continue;
+      const reach = out.filter(([a]) => a === i).map(([, b]) => b);
+      const j = side < 0 ? Math.min(...reach) - 1 : Math.max(...reach) + 1;
+      if (j < 0 || j >= to || out.some((e) => crosses(e, [i, j]))) continue;
+      out.push([i, j]);
+    }
+  }
+  return out;
+}
+
+/** What the worst path arriving at each node has been through: layers since a stop, Merchants met, and whether an Elite came just before. */
+interface Arrival {
+  readonly sinceStop: number;
+  readonly merchants: number;
+  readonly afterElite: boolean;
+}
+
+function predecessors(map: FolioMap): Map<string, MapNode[]> {
+  const into = new Map<string, MapNode[]>(map.nodes.map((n) => [n.id, []]));
+  for (const node of map.nodes) for (const id of node.next) into.get(id)!.push(node);
+  return into;
+}
+
+/** Fold every path into one pass over the layers: each node sees the worst of what reaches it. */
+function arrivals(map: FolioMap, visit?: (node: MapNode, arrival: Arrival) => void): Map<string, Arrival> {
+  const into = predecessors(map);
+  const last = map.layers - 1;
+  const seen = new Map<string, Arrival>();
+  for (const node of [...map.nodes].sort((a, b) => a.layer - b.layer)) {
+    const before = into.get(node.id)!.map((p) => ({ from: p, at: seen.get(p.id)! }));
+    const arrival: Arrival = {
+      sinceStop: Math.max(0, ...before.map((b) => b.at.sinceStop + 1)),
+      merchants: Math.max(0, ...before.map((b) => b.at.merchants)),
+      afterElite: before.some((b) => b.from.kind === 'elite'),
+    };
+    visit?.(node, arrival);
+    seen.set(node.id, {
+      sinceStop: isStop(node, last) ? 0 : arrival.sinceStop,
+      merchants: arrival.merchants + (node.kind === 'merchant' ? 1 : 0),
+      afterElite: arrival.afterElite,
+    });
+  }
+  return seen;
+}
+
+/**
+ * Bend a rolled map to the rules, front to back: a node that would leave a
+ * path too long without a Scriptorium becomes one; a second Merchant on a
+ * path, or an Elite straight after an Elite, becomes a Skirmish.
+ */
+function repair(map: FolioMap): void {
+  const last = map.layers - 1;
+  arrivals(map, (node, arrival) => {
+    if (node.layer === 0 || node.layer === last) return;
+    if (node.kind === 'merchant' && arrival.merchants >= 1) node.kind = 'skirmish';
+    if (node.kind === 'elite' && arrival.afterElite) node.kind = 'skirmish';
+    if (arrival.sinceStop >= SCRIPTORIUM_SPACING) node.kind = 'scriptorium';
+  });
 }
 
 // ------------------------------------------------------------- validation
@@ -116,22 +206,17 @@ export function validateMap(map: FolioMap): string[] {
   for (const node of map.nodes) {
     if (!reachable.has(node.id)) problems.push(`${node.id} cannot be reached from the entry`);
     if (node.kind === 'elite' && node.layer === 1) problems.push(`${node.id}: an Elite on layer 1`);
+    if (node.kind === 'merchant' && node.layer === 1) problems.push(`${node.id}: a Merchant on layer 1`);
     if (node.layer < last && node.next.length === 0) problems.push(`${node.id} is a dead end`);
   }
 
-  for (const path of allPaths(map)) {
-    const route = path.map((n) => n.id).join(' → ');
-    for (let i = 1; i < path.length; i++) {
-      if (path[i]!.kind === 'elite' && path[i - 1]!.kind === 'elite') problems.push(`back-to-back Elites on ${route}`);
+  arrivals(map, (node, arrival) => {
+    if (node.kind === 'elite' && arrival.afterElite) problems.push(`back-to-back Elites into ${node.id}`);
+    if (node.kind === 'merchant' && arrival.merchants >= 1) problems.push(`more than one Merchant on a path into ${node.id}`);
+    if (!isStop(node, last) && arrival.sinceStop >= SCRIPTORIUM_SPACING) {
+      problems.push(`more than ${SCRIPTORIUM_SPACING} layers without a Scriptorium on a path into ${node.id}`);
     }
-    const stops = [0, ...path.filter((n) => n.kind === 'scriptorium').map((n) => n.layer), last];
-    for (let i = 1; i < stops.length; i++) {
-      if (stops[i]! - stops[i - 1]! > SCRIPTORIUM_SPACING) {
-        problems.push(`more than ${SCRIPTORIUM_SPACING} layers without a Scriptorium on ${route}`);
-        break;
-      }
-    }
-  }
+  });
   return [...new Set(problems)];
 }
 

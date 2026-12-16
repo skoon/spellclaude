@@ -99,6 +99,25 @@ export const SKIRMISH_RARE_CHANCE = 0.2;
 
 export const SCRIPTORIUM_REST = 0.3;
 
+// ------------------------------------------------- Merchant, Cache, style
+
+/** §4.1 Merchant: two common glyphs, one rare, and a draught, each sold once. */
+export const MERCHANT = { common: 12, rare: 25, draught: { heal: 8, price: 10 } } as const;
+
+/** A Sealed Cache offers this many glyphs, the first of them rare; you keep one. */
+export const CACHE_CHOICES = 3;
+
+/** The style bounty: Ink on top of a fight's loot for playing it well. */
+export const STYLE = {
+  /** Per kill past the first in a single cast. */
+  extraKill: 3,
+  /** Per terrain reaction set off during your own actions, up to `reactionCap` Ink. */
+  reaction: 2,
+  reactionCap: 10,
+  /** A fight won with as much HP as you brought in. */
+  untouched: 5,
+} as const;
+
 // ------------------------------------------------------------- discoveries
 
 export type DiscoveryEffect =

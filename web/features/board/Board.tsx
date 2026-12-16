@@ -43,6 +43,36 @@ export function moveCursor(event: KeyboardEvent, cursor: Coord, battle: BattleSt
   };
 }
 
+/** Ambient frames per second: enough for a breath and a flicker, cheap enough to leave running. */
+const AMBIENT_FPS = 15;
+
+/**
+ * The clock behind idle motion, in seconds, or null when the board should be
+ * still: in Tactical View, under reduced motion. Animation frames stop on
+ * their own while the tab is hidden.
+ */
+function useAmbientClock(enabled: boolean): number | null {
+  const [seconds, setSeconds] = useState<number | null>(null);
+  useEffect(() => {
+    if (!enabled || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setSeconds(null);
+      return;
+    }
+    let id = 0;
+    let last = -Infinity;
+    const tick = (now: number) => {
+      if (now - last >= 1000 / AMBIENT_FPS) {
+        last = now;
+        setSeconds(now / 1000);
+      }
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [enabled]);
+  return seconds;
+}
+
 /**
  * The board: a canvas for the eye, and underneath it a DOM mirror for
  * everything else (GAME_DESIGN.md §5.2, implementation plan §M6.1).
@@ -60,6 +90,7 @@ export function Board(props: BoardProps) {
   const [paint, setPaint] = useState<Paint | null>(null);
   const [sprites, setSprites] = useState<Sprites | undefined>(undefined);
   const textures = useRef<{ paint: Paint; textures: Textures } | null>(null);
+  const ambient = useAmbientClock(!props.tactical);
 
   const scene = useMemo(
     () =>
@@ -116,8 +147,8 @@ export function Board(props: BoardProps) {
       };
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    renderScene(ctx, { scene, cell, paint, textures: textures.current.textures, sprites, frame });
-  }, [scene, width, paint, sprites, frame]);
+    renderScene(ctx, { scene, cell, paint, textures: textures.current.textures, sprites, frame, ambient });
+  }, [scene, width, paint, sprites, frame, ambient]);
 
   const tones = useMemo(() => new Map(scene.highlights.map((h) => [`${h.at.x},${h.at.y}`, h.tone])), [scene.highlights]);
 

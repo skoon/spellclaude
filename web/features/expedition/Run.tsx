@@ -3,7 +3,11 @@
 import {
   FEATURE_TEXT,
   SCRIPTORIUM_REST,
+  buyWare,
+  chooseCache,
   chooseDiscovery,
+  dismantleGlyph,
+  leaveMerchant,
   encounterAction,
   enterNode,
   leaveScriptorium,
@@ -32,7 +36,9 @@ import { NODE_LABELS } from '@/lib/expedition';
 import { reason } from '@/lib/format';
 import { hasAuthored } from '@/lib/telemetry';
 import { useTelemetry } from '../telemetry/Telemetry';
+import { Cache } from './Cache';
 import { Discovery } from './Discovery';
+import { Merchant } from './Merchant';
 import { FolioMap } from './FolioMap';
 import { Loot } from './Loot';
 import { RunOver } from './RunOver';
@@ -163,6 +169,18 @@ export function Run({ session, onSession, onTitle, onFinish }: RunProps) {
           }}
         />
       )}
+
+      {screen === 'merchant' && run.stage.kind === 'merchant' && (
+        <Merchant
+          run={run}
+          shop={run.stage}
+          onBuy={(i) => apply(buyWare(latest.current, i), 'Bought.')}
+          onSell={(i) => apply(dismantleGlyph(latest.current, i), 'Sold.')}
+          onLeave={() => apply(leaveMerchant(latest.current), 'Back to the map.')}
+        />
+      )}
+
+      {screen === 'cache' && run.stage.kind === 'cache' && <Cache run={run} glyphs={run.stage.glyphs} onChoose={(i) => apply(chooseCache(latest.current, i), 'Chosen.')} />}
 
       {screen === 'discovery' && run.stage.kind === 'discovery' && <Discovery run={run} event={run.stage.event} onChoose={(i) => apply(chooseDiscovery(session, i), 'Chosen.')} />}
 

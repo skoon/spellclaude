@@ -35,6 +35,7 @@ export function recordingContext(): Recording {
     restore: () => Object.assign(state, saved.pop()),
     createPattern: (_image, repetition) => ({ pattern: calls.length, repetition }),
     measureText: (text) => ({ width: String(text).length * 6 }),
+    createRadialGradient: (...args) => ({ gradient: args, addColorStop: () => undefined }),
   };
   const ctx = new Proxy(
     {},

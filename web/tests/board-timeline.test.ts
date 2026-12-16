@@ -174,4 +174,23 @@ describe('frameAt', () => {
     expect(frame.marks.map((m) => m.kind).sort()).toEqual(['impact', 'popup', 'popup', 'pulse']);
     expect(frame.marks.every((m) => m.progress === 0)).toBe(true);
   });
+
+  it('flashes the unit at the moment it is hit, and shakes the board only for a hit of 8 or more', () => {
+    const at = (events: TacticsEvent[], when: (popup: Extract<Beat, { kind: 'popup' }>) => number) => {
+      const timeline = buildTimeline(events, before(), MOTION);
+      const popup = beatsOf(timeline, 'popup').find((b) => b.tone === 'damage')!;
+      return frameAt(timeline, when(popup), []);
+    };
+    const hit = at(BOLT, (p) => p.start);
+    expect(hit.hits.get(6)).toBe(1);
+    expect(hit.shake).toBe(0);
+    expect(at(BOLT, (p) => p.start + p.duration * 0.5).hits.size).toBe(0);
+
+    const big = BOLT.map((e) => (e.kind === 'damage' ? { ...e, amount: 9 } : e));
+    expect(at(big, (p) => p.start).shake).toBeGreaterThan(0);
+    const still = frameAt(buildTimeline(big, before(), STILL), 0, []);
+    expect(still.hits.size).toBe(0);
+    expect(still.shake).toBe(0);
+  });
 });
+

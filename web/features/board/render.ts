@@ -36,6 +36,7 @@ export type Ctx2D = Pick<
   | 'strokeText'
   | 'setLineDash'
   | 'drawImage'
+  | 'createRadialGradient'
 > & {
   fillStyle: CanvasRenderingContext2D['fillStyle'];
   strokeStyle: CanvasRenderingContext2D['strokeStyle'];
@@ -46,6 +47,7 @@ export type Ctx2D = Pick<
   globalAlpha: number;
   lineCap: CanvasLineCap;
   imageSmoothingEnabled: boolean;
+  filter: string;
 };
 
 /** What the renderer reports as it draws: which layer, which unit, which pattern on which tile. */
@@ -60,19 +62,24 @@ export interface RenderInput {
   /** Pixel-art sprites for the painted view; anything missing is drawn in vectors. */
   readonly sprites?: Sprites;
   readonly frame?: Frame | null;
+  /** Seconds on the ambient clock that makes units breathe and fire flicker; null keeps the board still. */
+  readonly ambient?: number | null;
   readonly trace?: (event: TraceEvent) => void;
 }
 
-export const LAYERS = ['ground', 'terrain', 'structures', 'persistents', 'highlights', 'path', 'units', 'intents', 'effects', 'cursor'] as const;
+export const LAYERS = ['ground', 'terrain', 'structures', 'lighting', 'persistents', 'highlights', 'path', 'units', 'intents', 'effects', 'cursor'] as const;
 export type Layer = (typeof LAYERS)[number];
 
 export function renderScene(ctx: Ctx2D, input: RenderInput): void {
   const { scene, cell } = input;
   ctx.clearRect(0, 0, scene.width * cell, scene.height * cell);
   ctx.imageSmoothingEnabled = false;
+  const shake = input.frame?.shake ?? 0;
   for (const layer of LAYERS) {
     input.trace?.({ layer });
     ctx.save();
+    // A big hit jolts everything but the cursor, which stays where the keyboard put it.
+    if (shake > 0 && layer !== 'cursor') ctx.translate(Math.sin(shake * 997) * shake * cell, Math.cos(shake * 661) * shake * cell);
     DRAW[layer](ctx, input);
     ctx.restore();
   }
@@ -104,6 +111,41 @@ function withTexture(ctx: Ctx2D, input: RenderInput, id: TextureId, at: Coord, d
 }
 
 // ------------------------------------------------------------------ ground
+
+const tileKey = (x: number, y: number): string => `${x},${y}`;
+
+/** Shade and light stay the same in both themes: the theme's ink is pale on a dark page, and a shadow never is. */
+const SHADE = '#0b0a10';
+const LIGHT = '#ffffff';
+
+/**
+ * Walls stand up off the page: a lit top edge, a shadowed face where a wall
+ * meets open floor below it, and a soft shadow cast onto that floor.
+ */
+function wallDepth(ctx: Ctx2D, input: RenderInput): void {
+  const { scene, cell, paint } = input;
+  const walls = new Set(scene.tiles.filter((t) => t.kind === 'wall').map((t) => tileKey(t.x, t.y)));
+  for (const tile of scene.tiles) {
+    if (tile.kind !== 'wall') continue;
+    const x = tile.x * cell;
+    const y = tile.y * cell;
+    if (!walls.has(tileKey(tile.x, tile.y - 1))) {
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = LIGHT;
+      ctx.fillRect(x, y, cell, Math.max(2, cell * 0.06));
+    }
+    if (tile.y + 1 < scene.height && !walls.has(tileKey(tile.x, tile.y + 1))) {
+      ctx.globalAlpha = 0.4;
+      ctx.fillStyle = SHADE;
+      ctx.fillRect(x, y + cell * 0.72, cell, cell * 0.28);
+      ctx.globalAlpha = 0.22;
+      ctx.fillRect(x, y + cell, cell, cell * 0.22);
+      ctx.globalAlpha = 0.1;
+      ctx.fillRect(x, y + cell * 1.22, cell, cell * 0.16);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
 
 const ground: Draw = (ctx, input) => {
   const { scene, cell, paint } = input;
@@ -185,6 +227,7 @@ const ground: Draw = (ctx, input) => {
       }
     }
   }
+  if (!scene.tactical) wallDepth(ctx, input);
 };
 
 // ----------------------------------------------------------------- terrain
@@ -258,6 +301,59 @@ const structures: Draw = (ctx, input) => {
     ctx.strokeRect(x + 4.5, y + 4.5, cell - 9, cell - 9);
     durationRing(ctx, paint, { x: x + cell - 9, y: y + 9 }, tile.structure.turns);
   }
+};
+
+// ---------------------------------------------------------------- lighting
+
+/** A soft disc of light, brightest at the centre. */
+function glow(ctx: Ctx2D, c: Coord, radius: number, colour: string, alpha: number): void {
+  const gradient = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, radius);
+  gradient.addColorStop(0, colour);
+  gradient.addColorStop(1, 'transparent');
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = gradient;
+  ctx.fillRect(c.x - radius, c.y - radius, radius * 2, radius * 2);
+}
+
+/**
+ * Light and air, painted view only: warm pools around fire, a shimmer across
+ * standing water, and a vignette that pulls the eye to the middle of the page.
+ * Under the units, so nothing here ever covers a unit or its health.
+ */
+const lighting: Draw = (ctx, input) => {
+  const { scene, cell, paint } = input;
+  if (scene.tactical) return;
+  const t = input.ambient ?? 0;
+  const fire = paint.source('fire');
+  for (const tile of scene.tiles) {
+    const c = centre(tile, cell);
+    const lit = tile.ground === 'flames' || (tile.fixture?.kind === 'brazier' && !tile.fixture.used);
+    if (lit) {
+      const flicker = 1 + Math.sin(t * 9 + tile.x * 3.1 + tile.y * 1.7) * 0.06 + Math.sin(t * 23 + tile.x) * 0.03;
+      glow(ctx, c, cell * 1.6 * flicker, fire, 0.28);
+    }
+    if (tile.ground === 'puddle') {
+      const phase = (t * 0.6 + (tile.x + tile.y) * 0.17) % 1;
+      ctx.globalAlpha = 0.35 * Math.sin(phase * Math.PI);
+      ctx.strokeStyle = LIGHT;
+      ctx.lineWidth = Math.max(1, cell * 0.04);
+      ctx.beginPath();
+      ctx.moveTo(tile.x * cell + cell * (0.15 + phase * 0.4), tile.y * cell + cell * 0.35);
+      ctx.lineTo(tile.x * cell + cell * (0.4 + phase * 0.4), tile.y * cell + cell * 0.35);
+      ctx.moveTo(tile.x * cell + cell * (0.55 - phase * 0.3), tile.y * cell + cell * 0.7);
+      ctx.lineTo(tile.x * cell + cell * (0.75 - phase * 0.3), tile.y * cell + cell * 0.7);
+      ctx.stroke();
+    }
+  }
+  const w = scene.width * cell;
+  const h = scene.height * cell;
+  const vignette = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.hypot(w, h) * 0.62);
+  vignette.addColorStop(0, 'transparent');
+  vignette.addColorStop(1, SHADE);
+  ctx.globalAlpha = 0.45;
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
 };
 
 const persistents: Draw = (ctx, input) => {
@@ -350,8 +446,16 @@ const units: Draw = (ctx, input) => {
   const { scene, frame } = input;
   for (const ghost of frame?.ghosts ?? []) {
     input.trace?.({ unit: ghost.unit.id, ghost: true });
+    // The fallen sink into a spreading blot of ink.
+    const gone = 1 - ghost.alpha;
+    const c = centre(ghost.unit, input.cell);
+    ctx.globalAlpha = 0.7 * Math.min(1, gone * 2);
+    ctx.fillStyle = SHADE;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y + input.cell * 0.28, input.cell * (0.15 + gone * 0.3), input.cell * (0.06 + gone * 0.1), 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.globalAlpha = ghost.alpha;
-    drawUnit(ctx, input, ghost.unit, ghost.unit);
+    drawUnit(ctx, input, ghost.unit, { x: ghost.unit.x, y: ghost.unit.y + gone * 0.25 });
     ctx.globalAlpha = 1;
   }
   for (const unit of scene.units) {
@@ -368,8 +472,13 @@ function drawUnit(ctx: Ctx2D, input: RenderInput, unit: SceneUnit, at: Coord): v
 
   const image = sprite(input, unitSprite(unit.name));
   if (image) {
-    // A pool of team colour at its feet, so sides read at a glance; then the sprite.
+    // A cast shadow, then a pool of team colour at its feet so sides read at a glance, then the sprite.
     const alpha = ctx.globalAlpha;
+    ctx.globalAlpha = alpha * 0.45;
+    ctx.fillStyle = SHADE;
+    ctx.beginPath();
+    ctx.ellipse(c.x + r * 0.12, c.y + r * 1.02, r * 1.05, r * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.globalAlpha = alpha * 0.45;
     ctx.fillStyle = unit.team === 'hostile' ? paint.rubric : body;
     ctx.beginPath();
@@ -377,7 +486,10 @@ function drawUnit(ctx: Ctx2D, input: RenderInput, unit: SceneUnit, at: Coord): v
     ctx.fill();
     ctx.globalAlpha = alpha;
     const size = cell * 0.9;
-    ctx.drawImage(image, c.x - size / 2, c.y - size / 2 - cell * 0.04, size, size);
+    const flash = input.frame?.hits.get(unit.id) ?? 0;
+    if (flash > 0) ctx.filter = `brightness(${1 + flash * 2.5}) saturate(${1 - flash})`;
+    ctx.drawImage(image, c.x - size / 2, c.y - size / 2 - cell * 0.04 - breath(input, unit), size, size);
+    if (flash > 0) ctx.filter = 'none';
   } else if (scene.tactical) {
     ctx.fillStyle = body;
     ctx.beginPath();
@@ -404,10 +516,7 @@ function drawUnit(ctx: Ctx2D, input: RenderInput, unit: SceneUnit, at: Coord): v
 
   const x = at.x * cell;
   const y = at.y * cell;
-  ctx.fillStyle = paint.ruleStrong;
-  ctx.fillRect(x + 6, y + cell - 6, cell - 12, 3);
-  ctx.fillStyle = paint.ok;
-  ctx.fillRect(x + 6, y + cell - 6, ((cell - 12) * Math.max(0, unit.hp)) / unit.maxHp, 3);
+  healthPips(ctx, paint, unit, x, y, cell);
 
   if (unit.statuses.length > 0) {
     ctx.fillStyle = paint.ink;
@@ -424,6 +533,33 @@ function drawUnit(ctx: Ctx2D, input: RenderInput, unit: SceneUnit, at: Coord): v
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
     ctx.fillText(`−${forecast.damage}`, x + cell - 3, y + 2);
+  }
+}
+
+/** The idle bob, in pixels: each unit breathes on its own phase. Still without the ambient clock. */
+function breath(input: RenderInput, unit: SceneUnit): number {
+  if (input.ambient == null || input.scene.tactical) return 0;
+  return Math.round((Math.sin(input.ambient * 2.2 + unit.id * 1.9) + 1) * input.cell * 0.018);
+}
+
+/** Pips under the unit, one per share of its health, on a dark plate; amber below half, red below a quarter. */
+const MAX_PIPS = 10;
+export function healthPips(ctx: Ctx2D, paint: Paint, unit: SceneUnit, x: number, y: number, cell: number): void {
+  const pips = Math.min(MAX_PIPS, unit.maxHp);
+  const share = unit.maxHp / pips;
+  const filled = Math.ceil(Math.max(0, unit.hp) / share - 1e-9);
+  const ratio = unit.hp / unit.maxHp;
+  const width = cell - 10;
+  const gap = 1;
+  const pip = (width - gap * (pips - 1)) / pips;
+  const top = y + cell - 6;
+  ctx.fillStyle = SHADE;
+  ctx.globalAlpha = 0.7;
+  ctx.fillRect(x + 4, top - 1, width + 2, 5);
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < pips; i++) {
+    ctx.fillStyle = i < filled ? (ratio <= 0.25 ? paint.rubric : ratio <= 0.5 ? paint.amber : paint.ok) : paint.ruleStrong;
+    ctx.fillRect(x + 5 + i * (pip + gap), top, pip, 3);
   }
 }
 
@@ -634,6 +770,8 @@ function drawMark(ctx: Ctx2D, input: RenderInput, mark: Mark, motion: boolean): 
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(head.x, head.y);
       ctx.stroke();
+      if (motion) trail(ctx, input, mark, a, b);
+      ctx.globalAlpha = 0.8;
       ctx.fillStyle = colour(mark.source);
       ctx.beginPath();
       ctx.arc(head.x, head.y, cell * 0.12, 0, Math.PI * 2);
@@ -671,6 +809,66 @@ function drawMark(ctx: Ctx2D, input: RenderInput, mark: Mark, motion: boolean): 
   }
 }
 
+/**
+ * A spell's wake, in its Source's own shape (§5.2: Source owns colour and
+ * pattern): embers for Fire, flakes for Frost, sparks for Lightning, droplets
+ * for Water, chips for Stone, dots for the rest. Drawn behind the head.
+ */
+const TRAIL_BITS = 7;
+function trail(ctx: Ctx2D, input: RenderInput, mark: Extract<Mark, { kind: 'travel' }>, a: Coord, b: Coord): void {
+  const { cell, paint } = input;
+  ctx.fillStyle = mark.source ? paint.source(mark.source) : paint.ink;
+  ctx.strokeStyle = ctx.fillStyle;
+  ctx.lineWidth = Math.max(1, cell * 0.03);
+  const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const nx = -(b.y - a.y) / length;
+  const ny = (b.x - a.x) / length;
+  for (let i = 1; i <= TRAIL_BITS; i++) {
+    const k = mark.progress - i * 0.035;
+    if (k <= 0) break;
+    const sway = Math.sin(i * 2.7 + mark.progress * 20) * cell * 0.12;
+    const px = a.x + (b.x - a.x) * k + nx * sway;
+    const py = a.y + (b.y - a.y) * k + ny * sway;
+    const s = cell * 0.07 * (1 - i / (TRAIL_BITS + 2));
+    ctx.globalAlpha = 0.85 * (1 - i / (TRAIL_BITS + 1));
+    ctx.beginPath();
+    switch (mark.source) {
+      case 'fire':
+        ctx.moveTo(px, py - s * 1.6);
+        ctx.lineTo(px + s, py + s);
+        ctx.lineTo(px - s, py + s);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      case 'frost':
+        ctx.moveTo(px - s, py);
+        ctx.lineTo(px + s, py);
+        ctx.moveTo(px, py - s);
+        ctx.lineTo(px, py + s);
+        ctx.stroke();
+        break;
+      case 'lightning':
+        ctx.moveTo(px - s, py - s);
+        ctx.lineTo(px + s * 0.2, py);
+        ctx.lineTo(px - s * 0.2, py);
+        ctx.lineTo(px + s, py + s);
+        ctx.stroke();
+        break;
+      case 'stone':
+        ctx.rect(px - s * 0.8, py - s * 0.8, s * 1.6, s * 1.6);
+        ctx.fill();
+        break;
+      case 'water':
+        ctx.ellipse(px, py, s * 0.8, s * 1.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      default:
+        ctx.arc(px, py, s, 0, Math.PI * 2);
+        ctx.fill();
+    }
+  }
+}
+
 const cursor: Draw = (ctx, input) => {
   const { scene, cell, paint } = input;
   ctx.strokeStyle = paint.ink;
@@ -678,4 +876,4 @@ const cursor: Draw = (ctx, input) => {
   ctx.strokeRect(scene.cursor.x * cell + 1.5, scene.cursor.y * cell + 1.5, cell - 3, cell - 3);
 };
 
-const DRAW: Readonly<Record<Layer, Draw>> = { ground, terrain, structures, persistents, highlights, path, units, intents, effects, cursor };
+const DRAW: Readonly<Record<Layer, Draw>> = { ground, terrain, structures, lighting, persistents, highlights, path, units, intents, effects, cursor };

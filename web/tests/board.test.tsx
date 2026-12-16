@@ -75,7 +75,7 @@ describe('Board', () => {
     expect(drawn().filter((c) => c.name === 'clearRect')).toHaveLength(2);
     expect(drawn().some((c) => c.name === 'fillText' && c.args[0] === '@')).toBe(true);
 
-    rerender({ tactical: true, frame: { positions: new Map(), ghosts: [], motion: false, marks: [{ kind: 'popup', at: { x: 3, y: 8 }, text: '−7', tone: 'damage', progress: 0 }] } });
+    rerender({ tactical: true, frame: { positions: new Map(), ghosts: [], motion: false, hits: new Map(), shake: 0, marks: [{ kind: 'popup', at: { x: 3, y: 8 }, text: '−7', tone: 'damage', progress: 0 }] } });
     expect(drawn().some((c) => c.name === 'fillText' && c.args[0] === '−7')).toBe(true);
   });
 });

@@ -7,6 +7,8 @@ export const NODE_LABELS: Readonly<Record<NodeKind, string>> = {
   elite: 'Elite',
   discovery: 'Discovery',
   scriptorium: 'Scriptorium',
+  merchant: 'Merchant',
+  cache: 'Sealed Cache',
   warden: 'Warden',
 };
 
@@ -15,6 +17,8 @@ export const NODE_SUMMARIES: Readonly<Record<NodeKind, string>> = {
   elite: 'A harder fight. A rare glyph and 20 Ink.',
   discovery: 'Something in the stacks, and a choice about it.',
   scriptorium: 'Rest, and rewrite your whole grimoire.',
+  merchant: 'Spend Ink on glyphs or a healing draught; sell what you do not need.',
+  cache: 'Choose one of three glyphs, free.',
   warden: 'The Drowned Lexicon.',
 };
 
@@ -24,6 +28,8 @@ export const NODE_MARKS: Readonly<Record<NodeKind, string>> = {
   elite: '✠',
   discovery: '?',
   scriptorium: '✎',
+  merchant: '⚖',
+  cache: '❖',
   warden: '♛',
 };
 

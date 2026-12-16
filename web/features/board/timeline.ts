@@ -12,7 +12,7 @@ export type Beat =
   | { readonly kind: 'cast'; readonly start: number; readonly duration: number; readonly at: Coord; readonly source: string | null }
   | { readonly kind: 'travel'; readonly start: number; readonly duration: number; readonly from: Coord; readonly to: Coord; readonly source: string | null }
   | { readonly kind: 'impact'; readonly start: number; readonly duration: number; readonly tiles: readonly Coord[]; readonly source: string | null }
-  | { readonly kind: 'popup'; readonly start: number; readonly duration: number; readonly at: Coord; readonly text: string; readonly tone: 'damage' | 'heal' | 'status' }
+  | { readonly kind: 'popup'; readonly start: number; readonly duration: number; readonly at: Coord; readonly text: string; readonly tone: 'damage' | 'heal' | 'status'; readonly unit: number; readonly amount: number }
   | { readonly kind: 'pulse'; readonly start: number; readonly duration: number; readonly at: Coord }
   | { readonly kind: 'move'; readonly start: number; readonly duration: number; readonly unit: number; readonly from: Coord; readonly to: Coord }
   | { readonly kind: 'death'; readonly start: number; readonly duration: number; readonly unit: number; readonly at: Coord };
@@ -51,13 +51,13 @@ export function buildTimeline(events: readonly TacticsEvent[], before: BattleSta
   const parallel = (beat: Unstarted, offset = 0): void => {
     beats.push({ ...beat, start: anchor + offset } as Beat);
   };
-  const popup = (unit: number, text: string, tone: 'damage' | 'heal' | 'status'): void => {
+  const popup = (unit: number, text: string, tone: 'damage' | 'heal' | 'status', amount = 0): void => {
     const where = at.get(unit);
     if (!where) return;
     // Several popups on one unit stagger so each can be read.
     const n = popups.get(unit) ?? 0;
     popups.set(unit, n + 1);
-    parallel({ kind: 'popup', duration: PACE.popup, at: where, text, tone }, n * 120);
+    parallel({ kind: 'popup', duration: PACE.popup, at: where, text, tone, unit, amount }, n * 120);
   };
 
   for (const e of events) {
@@ -87,10 +87,10 @@ export function buildTimeline(events: readonly TacticsEvent[], before: BattleSta
         sequential({ kind: 'impact', duration: PACE.impact, tiles: [e.at], source: null });
         break;
       case 'damage':
-        popup(e.unit, `−${e.amount}`, 'damage');
+        popup(e.unit, `−${e.amount}`, 'damage', e.amount);
         break;
       case 'healed':
-        popup(e.unit, `+${e.amount}`, 'heal');
+        popup(e.unit, `+${e.amount}`, 'heal', e.amount);
         break;
       case 'status.applied':
         popup(e.unit, STATUS_NAMES[e.status], 'status');
@@ -144,7 +144,17 @@ export interface Frame {
   readonly marks: readonly Mark[];
   /** Whether movement is animated (false: marks are drawn still). */
   readonly motion: boolean;
+  /** Units flashing from a hit, 1 at the moment of the hit fading to 0. Empty without motion. */
+  readonly hits: ReadonlyMap<number, number>;
+  /** How hard the board shakes now, in tiles; 0 unless a big hit just landed. */
+  readonly shake: number;
 }
+
+/** The share of a hit's popup during which the unit flashes and the board may shake. */
+const FLASH = 0.3;
+/** Damage from one hit that shakes the board. */
+export const SHAKE_DAMAGE = 8;
+const SHAKE_TILES = 0.06;
 
 const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
 
@@ -199,5 +209,17 @@ export function frameAt(timeline: Timeline, t: number, fallen: readonly SceneUni
         break;
     }
   }
-  return { positions, ghosts, marks, motion: timeline.motion };
+  const hits = new Map<number, number>();
+  let shake = 0;
+  if (timeline.motion) {
+    for (const b of timeline.beats) {
+      if (b.kind !== 'popup' || b.tone !== 'damage' || t < b.start) continue;
+      const k = (t - b.start) / b.duration;
+      if (k >= FLASH) continue;
+      const strength = 1 - k / FLASH;
+      hits.set(b.unit, Math.max(hits.get(b.unit) ?? 0, strength));
+      if (b.amount >= SHAKE_DAMAGE) shake = Math.max(shake, strength * SHAKE_TILES);
+    }
+  }
+  return { positions, ghosts, marks, motion: timeline.motion, hits, shake };
 }

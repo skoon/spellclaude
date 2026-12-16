@@ -133,3 +133,28 @@ Kept: `src/core/*`, `src/grid/coords.ts`.
 - [x] App shell and layout pass: one header and page frame for every screen, one panel style, the battle side panel as a single hierarchy, typography on the design scale
 - [x] Tests: renderer draw calls through a recording 2D context, scene building, the animation scheduler; existing tests unchanged; browser verification at desktop and 375px in light and dark — 66 new web tests (scene, timeline, renderer, Board, playback hook, sigils, battle view controls) and 1 engine test; the 48 existing web tests pass unchanged. Browser: board, Tactical View, sigils and the new frame checked at desktop and 375px in light and dark; the board driven by keyboard alone. Animation motion was checked by instrumenting the canvas, because the preview pane throttles requestAnimationFrame to 1 fps when it is not on screen
 - [ ] ⏸ Review
+
+## M7 — A longer Folio, a livelier board
+- [x] Plan approved
+- [x] Board depth and light: walls with a lit top edge, a shadowed face and a shadow on the floor below; warm light pools on fire and lit braziers; a shimmer on standing water; a vignette; a gilt double-rule frame with corner pieces
+- [x] Sprites with life: a cast shadow under every unit, an idle breathing bob, a white hit flash, the fallen sinking into a blot of ink, pip health bars (amber below half, red below a quarter); the ambient clock runs at 15 fps in the painted view only, never in Tactical View or under reduced motion, and pauses with the tab
+- [x] Engine: an 11-layer Folio, 3–5 wide, with extra non-crossing links; a repair pass that keeps every path's rules (Scriptorium within 4, one Merchant at most, no Elites back to back); threat `6 + 2 × layer`; schema 3
+- [x] Engine and web: Merchant (two common glyphs, one rare, a draught; sell loose glyphs) and Sealed Cache (choose one of three)
+- [x] Map screen: roundels coloured by kind, inked roads (dotted ahead, solid behind, marching toward your choices), layer marks, a legend, a detail panel for the hovered or focused node, scrolled to your position
+- [x] Impact feedback: the hit flash, and a board shake for a hit of 8 or more (the cursor stays put); rising damage numbers were already there from M6
+- [x] Source trails on spells in flight: embers, flakes, sparks, chips, droplets, dots
+- [x] Turn banners: "The Archive moves", then "Round N · Your turn" once the enemy turn has played; none in Tactical View or under reduced motion
+- [x] Style bounty Ink on the loot screen: +3 per extra kill in one cast, +2 per terrain reaction on your turn (up to 10), +5 for a fight won without losing HP
+- [x] Scouting: the foes waiting at each fight you could walk to next, in the node's label and the detail panel
+- [x] Tests (481 engine, 128 web), typechecks, production build, browser check in dark and light
+- [ ] ⏸ Review
+
+### Found or decided while building M7
+- **A Folio can fork less than hoped.** Links that never cross can number at most the two layers' widths less one, so a little under half the nodes can offer a second way on (45% measured over 150 seeds; average 1.66 ways on). The test asserts that bound rather than "most nodes"
+- **Scriptorium spacing is 4, not §4.1's 3**, and the Scriptorium weight dropped from 12 to 4 because the repair pass adds every one the spacing rule needs; at 3, a third of every route was a Scriptorium
+- CSS Modules refuses a bare `[data-kind]` selector; caught by the dev server, not by tests or the typecheck
+- In the dark theme the theme's ink is pale, so shadows drawn in it came out as light bands; shade and light on the board are now fixed colours
+- Not built from the plan: enemies turning to face you (most sprites are mirror-symmetric, so a flip shows almost nothing) and a recoil on hit
+- `pxl`, which builds the sprite PNGs, is not on this machine; `art/board.px.js` and the PNGs are untouched
+- Prettier reflowed some untouched lines in `Battle.tsx` while I added the banners
+- Saved runs from before schema 3 are refused and discarded, as designed

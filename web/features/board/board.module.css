@@ -1,10 +1,43 @@
+/* An illuminated page: a gilt double rule around the board, lifted off the desk. */
 .board {
   position: relative;
   width: 100%;
   max-width: 100%;
   background: var(--ground);
   border: 1px solid var(--rule-strong);
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 5px var(--amber),
+    0 0 0 6px color-mix(in srgb, var(--amber) 45%, var(--ink)),
+    0 8px 22px color-mix(in srgb, var(--ink) 28%, transparent);
+  border-radius: 2px;
   cursor: default;
+}
+
+/* Gilt corner pieces, over the frame and outside the tiles. */
+.board::before,
+.board::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--amber);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.board::before {
+  top: -9px;
+  left: -9px;
+  border-right: none;
+  border-bottom: none;
+}
+
+.board::after {
+  right: -9px;
+  bottom: -9px;
+  border-left: none;
+  border-top: none;
 }
 
 .board[data-active] {

@@ -31,6 +31,8 @@ import {
   startExpedition,
   setFullGrammar,
   takeLoot,
+  leaveMerchant,
+  chooseCache,
   unlockDiscipline,
 } from '../../src/expedition/session';
 import { SCHEMA_VERSION, type MapNode, type Session } from '../../src/expedition/types';
@@ -110,7 +112,7 @@ describe('glyph inventory', () => {
 });
 
 describe('the Folio map', () => {
-  it('always has seven layers from one entry fight to one Warden, and obeys every path rule across many seeds', () => {
+  it('always has eleven layers from one entry fight to one Warden, and obeys every path rule across many seeds', () => {
     for (let i = 0; i < 200; i++) {
       const map = generateMap(`map-${i}`);
       expect(validateMap(map), `seed map-${i}`).toEqual([]);
@@ -168,7 +170,7 @@ describe('chambers and squads', () => {
 
   it('squads spend the threat budget and respect caps; an Elite brings a leader', () => {
     expect(threatBudget(0, false)).toBe(6);
-    expect(threatBudget(5, true)).toBe(29);
+    expect(threatBudget(5, true)).toBe(24);
     for (let i = 0; i < 100; i++) {
       const elite = i % 2 === 0;
       const budget = threatBudget(i % 6, elite);
@@ -430,7 +432,7 @@ describe('the expedition', () => {
   });
 
   it('a won fight pays loot, then offers a Margin Note, then returns to the map', () => {
-    let session = withStage(hearth(), { kind: 'loot', node: '0-0', ink: 10, glyphs: [g('behavior', 'chain')], then: 'margin_note' });
+    let session = withStage(hearth(), { kind: 'loot', node: '0-0', ink: 10, glyphs: [g('behavior', 'chain')], then: 'margin_note', bounty: [] });
     session = takeLoot(session).session;
     expect(session.run!.ink).toBe(10);
     expect(session.run!.satchel).toContainEqual(g('behavior', 'chain'));
@@ -448,7 +450,7 @@ describe('the expedition', () => {
   it('a Satchel past twelve must be dismantled down, each glyph for 3 Ink', () => {
     const full = hearth();
     full.run!.satchel = Array.from({ length: 11 }, () => g('inflection', 'far'));
-    const session = withStage(full, { kind: 'loot', node: '0-0', ink: 8, glyphs: [g('source', 'water'), g('source', 'frost')], then: 'map' });
+    const session = withStage(full, { kind: 'loot', node: '0-0', ink: 8, glyphs: [g('source', 'water'), g('source', 'frost')], then: 'map', bounty: [] });
     expect(takeLoot(session).rejection).toBe('satchel_full');
     expect(takeLoot(session, [0, 0]).rejection).toBe('bad_dismantle');
     const taken = takeLoot(session, [0]);
@@ -550,7 +552,11 @@ function winFight(session: Session): Session {
 function nextFight(session: Session): Session {
   const run = session.run!;
   const fight = choices(run.map, run.position).find((n) => n.kind === 'skirmish' || n.kind === 'elite') ?? choices(run.map, run.position)[0]!;
-  return enterNode(session, fight.id).session;
+  const entered = enterNode(session, fight.id).session;
+  // Walk straight through a Merchant or a Cache; neither is a fight.
+  if (entered.run!.stage.kind === 'merchant') return leaveMerchant(entered).session;
+  if (entered.run!.stage.kind === 'cache') return takeLoot(chooseCache(entered, 0).session).session;
+  return entered;
 }
 
 describe('Apprentice mode', () => {
@@ -633,7 +639,7 @@ describe('Apprentice mode', () => {
 
   it('finding a glyph reveals its family', () => {
     let session = startExpedition(newSession(), 'hearthwright', 'find').session;
-    session = withStage(session, { kind: 'loot', node: '0-0', ink: 0, glyphs: [g('trigger', 'on_death'), g('inflection', 'potent')], then: 'map' });
+    session = withStage(session, { kind: 'loot', node: '0-0', ink: 0, glyphs: [g('trigger', 'on_death'), g('inflection', 'potent')], then: 'map', bounty: [] });
     const step = takeLoot(session);
     expect(step.revealed).toEqual(['links', 'inflections']);
   });

@@ -118,11 +118,69 @@ describe('the Folio map', () => {
     expect(screen.getByRole('application', { name: /Battle board/ })).toBeInTheDocument();
     expect(latest().run!.position).toBe('0-0');
   });
+
+  it('scouts the fight you could walk to next, names every kind of stop in a legend, and spans eleven layers', () => {
+    renderRun(run());
+    const entry = screen.getByRole('button', { name: /^Layer 1: Skirmish, reachable/ });
+    expect(entry.getAttribute('aria-label')).toMatch(/Waiting there: .+\./);
+    const legend = screen.getByRole('list', { name: 'Map legend' });
+    for (const label of ['Skirmish', 'Elite', 'Discovery', 'Scriptorium', 'Merchant', 'Sealed Cache', 'Warden']) expect(within(legend).getByText(label)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Layer 11: Warden/ })).toHaveLength(1);
+  });
+});
+
+describe('Merchant and Sealed Cache', () => {
+  const wares: Extract<Stage, { kind: 'merchant' }>['wares'] = [
+    { kind: 'glyph', glyph: g('source', 'frost'), price: 12, sold: false },
+    { kind: 'glyph', glyph: g('behavior', 'bounce'), price: 25, sold: false },
+    { kind: 'draught', heal: 8, price: 10, sold: true },
+  ];
+
+  it('sells what you can afford, marks what is sold, and leaves the rest disabled with how short you are', async () => {
+    const { user, latest } = renderRun(run({ kind: 'merchant', node: '1-0', wares }, (r) => (r.ink = 20)));
+    expect(screen.getByRole('button', { name: 'Buy Bounce for 25 Ink' })).toBeDisabled();
+    expect(screen.getByText('5 Ink short')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Healing draught: sold' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Buy Frost for 12 Ink' }));
+    expect(latest().run!.ink).toBe(8);
+    expect(latest().run!.satchel).toContainEqual(g('source', 'frost'));
+    expect(screen.getByRole('button', { name: 'Frost: sold' })).toBeDisabled();
+  });
+
+  it('sells a loose glyph for Ink, and goes back to the map', async () => {
+    const { user, latest } = renderRun(run({ kind: 'merchant', node: '1-0', wares }, (r) => (r.ink = 0)));
+    const before = latest().run!.satchel.length;
+    const sell = screen.getAllByRole('button', { name: /^Sell / })[0]!;
+    await user.click(sell);
+    expect(latest().run!.satchel).toHaveLength(before - 1);
+    expect(latest().run!.ink).toBe(3);
+    await user.click(screen.getByRole('button', { name: 'Back to the map' }));
+    expect(latest().run!.stage).toEqual({ kind: 'map' });
+  });
+
+  it('a Sealed Cache hands the chosen glyph to the loot screen', async () => {
+    const { user, latest } = renderRun(run({ kind: 'cache', node: '1-0', glyphs: [g('behavior', 'pierce'), g('source', 'water'), g('form', 'beam')] }));
+    await user.click(screen.getByRole('button', { name: 'Take Water' }));
+    expect(latest().run!.stage).toMatchObject({ kind: 'loot', glyphs: [g('source', 'water')] });
+    expect(screen.getByRole('heading', { name: 'Glyphs recovered' })).toBeInTheDocument();
+  });
+
+  it('the loot screen itemises a style bounty, and taking it pays loot and bounty together', async () => {
+    const bounty = [
+      { reason: '2 extra kills in a single cast', ink: 6 },
+      { reason: 'Won without losing HP', ink: 5 },
+    ];
+    const { user, latest } = renderRun(run({ kind: 'loot', node: '0-0', ink: 10, glyphs: [], then: 'map', bounty }, (r) => (r.ink = 0)));
+    expect(screen.getByRole('heading', { name: 'Style bounty · +11 Ink' })).toBeInTheDocument();
+    expect(screen.getByText('2 extra kills in a single cast')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Take it all' }));
+    expect(latest().run!.ink).toBe(21);
+  });
 });
 
 describe('between fights', () => {
   it('loot over the Satchel limit waits until enough glyphs are chosen to dismantle', async () => {
-    const full = run({ kind: 'loot', node: '0-0', ink: 9, glyphs: [g('source', 'frost'), g('behavior', 'chain')], then: 'margin_note' }, (r) => {
+    const full = run({ kind: 'loot', node: '0-0', ink: 9, glyphs: [g('source', 'frost'), g('behavior', 'chain')], then: 'margin_note', bounty: [] }, (r) => {
       r.satchel = Array.from({ length: 11 }, () => g('inflection', 'far'));
     });
     const { user, latest } = renderRun(full);
@@ -236,7 +294,7 @@ describe('Apprentice mode', () => {
   });
 
   it('taking a new kind of glyph announces what it opens, and the editor shows it', async () => {
-    const { user } = renderRun(apprentice({ kind: 'loot', node: '0-0', ink: 8, glyphs: [{ family: 'behavior', id: 'bounce' }], then: 'margin_note' }));
+    const { user } = renderRun(apprentice({ kind: 'loot', node: '0-0', ink: 8, glyphs: [{ family: 'behavior', id: 'bounce' }], then: 'margin_note', bounty: [] }));
     await user.click(screen.getByRole('button', { name: 'Take it all' }));
     const notice = screen.getByRole('complementary', { name: 'New in your grimoire' });
     expect(notice).toHaveTextContent('Behaviors. Every clause has a Behavior slot now.');

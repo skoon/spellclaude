@@ -39,6 +39,21 @@ export function Loot({ run, loot, onTake }: LootProps) {
 
       <div className={styles.panel}>
         {loot.ink > 0 && <p className={styles.lead}>+{loot.ink} Ink</p>}
+        {loot.bounty.length > 0 && (
+          <section aria-labelledby="bounty-title">
+            <h2 id="bounty-title" className={styles.panelTitle}>
+              Style bounty · +{loot.bounty.reduce((sum, b) => sum + b.ink, 0)} Ink
+            </h2>
+            <ul className={styles.bounty}>
+              {loot.bounty.map((b) => (
+                <li key={b.reason}>
+                  <span>{b.reason}</span>
+                  <strong>+{b.ink}</strong>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {loot.glyphs.length > 0 && (
           <ul className={styles.tagList} aria-label="New glyphs">
             {loot.glyphs.map((g, i) => (

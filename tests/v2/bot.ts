@@ -10,6 +10,8 @@ import {
   restAtScriptorium,
   skipMarginNote,
   takeLoot,
+  leaveMerchant,
+  chooseCache,
   type RunStep,
 } from '../../src/expedition/session';
 import { SATCHEL_LIMIT } from '../../src/expedition/inventory';
@@ -93,8 +95,8 @@ export function varied(session: Session): string {
   return (options.find((n) => !seen.has(n.kind)) ?? options[0]!).id;
 }
 
-/** Fight everything, rest at every Scriptorium, take the first Discovery option. `pick` chooses the route. */
-export function playExpedition(start: Session, pick: (session: Session) => string = (s) => choices(s.run!.map, s.run!.position)[0]!.id, maxTurns = 400): RunReport {
+/** Fight everything, rest at every Scriptorium, take the first Discovery option and the first cached glyph, buy nothing. `pick` chooses the route. */
+export function playExpedition(start: Session, pick: (session: Session) => string = (s) => choices(s.run!.map, s.run!.position)[0]!.id, maxTurns = 800): RunReport {
   let session = start;
   const hpAfterFights: number[] = [];
   for (let turn = 0; turn < maxTurns; turn++) {
@@ -123,6 +125,12 @@ export function playExpedition(start: Session, pick: (session: Session) => strin
         break;
       case 'scriptorium':
         session = must(run.stage.rested ? leaveScriptorium(session) : restAtScriptorium(session), 'scriptorium');
+        break;
+      case 'merchant':
+        session = must(leaveMerchant(session), 'leave merchant');
+        break;
+      case 'cache':
+        session = must(chooseCache(session, 0), 'cache');
         break;
     }
   }

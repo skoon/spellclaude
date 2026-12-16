@@ -40,8 +40,12 @@ export const SURVIVE_ROUNDS = 4;
 const SURVIVE_BONUS = 4;
 const ELITE_BONUS = 8;
 
-/** §4.4: a squad is bought with `6 + 3 × layer` threat, `+8` for an Elite. */
-export const threatBudget = (layer: number, elite: boolean): number => 6 + 3 * layer + (elite ? ELITE_BONUS : 0);
+/**
+ * A squad is bought with `6 + 2 × layer` threat, `+8` for an Elite. §4.4 says
+ * `3 × layer` over seven layers; the eleven-layer Folio climbs more gently, so
+ * its last choice layer (9) buys 24 where the old layer 5 bought 21.
+ */
+export const threatBudget = (layer: number, elite: boolean): number => 6 + 2 * layer + (elite ? ELITE_BONUS : 0);
 
 /** Spend a budget on the roster. An Elite always brings a Sentinel or a Tome to lead it. */
 export function drawSquad(rng: Rng, budget: number, elite: boolean, room: number): RosterId[] {

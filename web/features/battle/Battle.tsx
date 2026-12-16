@@ -55,6 +55,9 @@ export interface BattleProps {
   readonly measured?: string;
 }
 
+/** Turn banners are motion: none in Tactical View, none under reduced motion. */
+const bannersAllowed = (tactical: boolean): boolean => !tactical && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export function Battle(props: BattleProps) {
   return (
     <Announcer>
@@ -82,7 +85,10 @@ const endingOf = (events: BattleStep['events']): string | null => {
 
 let nextLine = 0;
 const toLines = (state: EncounterState, events: BattleStep['events']): LogLine[] =>
-  events.map((e) => narrate(state.battle, e)).filter((t): t is string => t !== null).map((text) => ({ id: nextLine++, text }));
+  events
+    .map((e) => narrate(state.battle, e))
+    .filter((t): t is string => t !== null)
+    .map((text) => ({ id: nextLine++, text }));
 
 function Encounter({ start, act: perform, eyebrow, restart: begin, onLeave, onContinue, measured }: BattleProps) {
   const [step, setStep] = useState<BattleStep>(start);
@@ -93,6 +99,9 @@ function Encounter({ start, act: perform, eyebrow, restart: begin, onLeave, onCo
   const [hints, setHints] = useState<readonly Hint[]>([]);
   const measure = useTelemetry();
   const playback = usePlayback();
+  // A banner sweeping across the board at each change of side; motion only, so never under reduced motion or in Tactical View.
+  const [banner, setBanner] = useState<{ text: string; id: number; side: 'you' | 'archive' } | null>(null);
+  const roundToHail = useRef<number | null>(start.state.battle.round);
   // Tactical View (GAME_DESIGN.md §5.2): flat icons and arrows, no animation. A toggle, not "hold Tab":
   // Tab is how keyboard users move between controls.
   const [tactical, setTactical] = useState(false);
@@ -110,6 +119,13 @@ function Encounter({ start, act: perform, eyebrow, restart: begin, onLeave, onCo
   const logList = useRef<HTMLOListElement>(null);
 
   useEffect(() => heading.current?.focus(), []);
+  // Once the enemy turn has finished playing, hail the new round.
+  useEffect(() => {
+    if (playback.playing || roundToHail.current === null) return;
+    const round = roundToHail.current;
+    roundToHail.current = null;
+    if (bannersAllowed(tactical)) setBanner({ text: `Round ${round} · Your turn`, id: Date.now(), side: 'you' });
+  }, [playback.playing, tactical]);
   useEffect(() => {
     if (encounter.outcome && !dialog.current?.open) dialog.current?.showModal();
   }, [encounter.outcome]);
@@ -124,7 +140,13 @@ function Encounter({ start, act: perform, eyebrow, restart: begin, onLeave, onCo
   const fixtureAtCursor = encounter.fixtures.find((f) => same(f, cursor));
   // What the cast would do to the ground: the half of a spell the unit list can't show.
   const terrainChanges = useMemo(
-    () => (castPreview?.ok ? castPreview.events.filter((e) => e.kind === 'terrain.reacted').map((e) => narrate(battle, e)).filter((l): l is string => l !== null) : []),
+    () =>
+      castPreview?.ok
+        ? castPreview.events
+            .filter((e) => e.kind === 'terrain.reacted')
+            .map((e) => narrate(battle, e))
+            .filter((l): l is string => l !== null)
+        : [],
     [castPreview, battle],
   );
 
@@ -202,6 +224,9 @@ function Encounter({ start, act: perform, eyebrow, restart: begin, onLeave, onCo
     turnStarted.current = Date.now();
     const hurt = next.events.reduce((sum, e) => sum + (e.kind === 'damage' && e.unit === me.id ? e.amount : 0), 0);
     apply(next, next.state.outcome ? '' : `Enemy turn over: you took ${hurt}. Round ${next.state.battle.round}, ${next.state.intents.length} intents revealed.`);
+    if (next.state.outcome) return;
+    roundToHail.current = next.state.battle.round;
+    if (bannersAllowed(tactical)) setBanner({ text: 'The Archive moves', id: Date.now(), side: 'archive' });
   };
 
   const steady = () => apply(perform(encounter, { kind: 'steady' }), 'Steadied.');
@@ -313,22 +338,29 @@ function Encounter({ start, act: perform, eyebrow, restart: begin, onLeave, onCo
 
       <div className={styles.layout}>
         <div className={styles.field}>
-          <Board
-            battle={battle}
-            cursor={cursor}
-            label={`Battle board. Cursor at (${cursor.x}, ${cursor.y}): ${describeTile(battle, cursor)}. Arrow keys move; Enter acts. Mode: ${mode.kind}.`}
-            onHover={setCursor}
-            onSelect={act}
-            onKey={onBoardKey}
-            highlights={highlights}
-            forecasts={castPreview?.ok ? castPreview.units : []}
-            active={mode.kind !== 'look' && myTurn}
-            intents={encounter.intents}
-            fixtures={encounter.fixtures}
-            path={strideRoute ?? null}
-            tactical={tactical}
-            frame={tactical ? null : playback.frame}
-          />
+          <div className={styles.stage}>
+            {banner && (
+              <div key={banner.id} className={styles.banner} data-side={banner.side} aria-hidden="true" onAnimationEnd={() => setBanner(null)}>
+                {banner.text}
+              </div>
+            )}
+            <Board
+              battle={battle}
+              cursor={cursor}
+              label={`Battle board. Cursor at (${cursor.x}, ${cursor.y}): ${describeTile(battle, cursor)}. Arrow keys move; Enter acts. Mode: ${mode.kind}.`}
+              onHover={setCursor}
+              onSelect={act}
+              onKey={onBoardKey}
+              highlights={highlights}
+              forecasts={castPreview?.ok ? castPreview.units : []}
+              active={mode.kind !== 'look' && myTurn}
+              intents={encounter.intents}
+              fixtures={encounter.fixtures}
+              path={strideRoute ?? null}
+              tactical={tactical}
+              frame={tactical ? null : playback.frame}
+            />
+          </div>
 
           <div className={styles.viewBar} role="group" aria-label="View">
             <button type="button" aria-pressed={tactical} onClick={toggleTactical}>
@@ -360,7 +392,11 @@ function Encounter({ start, act: perform, eyebrow, restart: begin, onLeave, onCo
           />
 
           <div className={styles.forecast} aria-live="polite">
-            {mode.kind === 'cast' && castPreview && !castPreview.ok && <p data-refused>Can't cast at ({cursor.x}, {cursor.y}): {reason(castPreview.reason)}.</p>}
+            {mode.kind === 'cast' && castPreview && !castPreview.ok && (
+              <p data-refused>
+                Can't cast at ({cursor.x}, {cursor.y}): {reason(castPreview.reason)}.
+              </p>
+            )}
             {mode.kind === 'cast' && castPreview?.ok && (
               <>
                 {castPreview.units.length === 0 && terrainChanges.length === 0 && <p>Hits no one, and changes nothing on the ground.</p>}
@@ -548,7 +584,12 @@ function ActionBar({ me, mode, spells, myTurn, canInteract, onMode, onSteady, on
         <button type="button" disabled={!myTurn || noAp || me.flux === 0} onClick={onSteady}>
           Steady <kbd>T</kbd>
         </button>
-        <button type="button" aria-pressed={mode.kind === 'interact'} disabled={!myTurn || noAp || !canInteract} onClick={() => onMode(mode.kind === 'interact' ? { kind: 'look' } : { kind: 'interact' })}>
+        <button
+          type="button"
+          aria-pressed={mode.kind === 'interact'}
+          disabled={!myTurn || noAp || !canInteract}
+          onClick={() => onMode(mode.kind === 'interact' ? { kind: 'look' } : { kind: 'interact' })}
+        >
           Interact <kbd>I</kbd>
         </button>
         <button type="button" className={styles.endTurn} disabled={!myTurn} onClick={onEndTurn}>
@@ -560,12 +601,7 @@ function ActionBar({ me, mode, spells, myTurn, canInteract, onMode, onSteady, on
           const pressed = mode.kind === 'cast' && mode.slot === spell.slot;
           return (
             <li key={spell.slot}>
-              <button
-                type="button"
-                aria-pressed={pressed}
-                disabled={spell.unavailable !== null}
-                onClick={() => onMode(pressed ? { kind: 'look' } : { kind: 'cast', slot: spell.slot })}
-              >
+              <button type="button" aria-pressed={pressed} disabled={spell.unavailable !== null} onClick={() => onMode(pressed ? { kind: 'look' } : { kind: 'cast', slot: spell.slot })}>
                 <span className={styles.spellSigil}>
                   <Sigil spell={spell.incantation} size={30} />
                 </span>
@@ -591,7 +627,10 @@ function Inspector({ unit, intent, isPlayer }: { unit: Unit; intent: Intent | un
   return (
     <section aria-labelledby="inspector-title" className={styles.inspector}>
       <h2 id="inspector-title" className={styles.panelTitle}>
-        {unit.name} <span className={styles.coord}>({unit.x}, {unit.y})</span>
+        {unit.name}{' '}
+        <span className={styles.coord}>
+          ({unit.x}, {unit.y})
+        </span>
       </h2>
       <p>
         HP {unit.hp}/{unit.maxHp}
@@ -599,14 +638,14 @@ function Inspector({ unit, intent, isPlayer }: { unit: Unit; intent: Intent | un
         {unit.facing && ' · Warded front: half damage from the side it faces'}
       </p>
       {statuses.length > 0 && (
-        <p>
-          {statuses
-            .map(([id, s]) => `${STATUS_NAMES[id as keyof typeof STATUS_NAMES]}${s.stacks > 1 ? ` ×${s.stacks}` : ''}${s.remaining !== null ? ` (${s.remaining})` : ''}`)
-            .join(', ')}
-        </p>
+        <p>{statuses.map(([id, s]) => `${STATUS_NAMES[id as keyof typeof STATUS_NAMES]}${s.stacks > 1 ? ` ×${s.stacks}` : ''}${s.remaining !== null ? ` (${s.remaining})` : ''}`).join(', ')}</p>
       )}
       {unit.redactions.length > 0 && <p className={styles.unavailable}>Redacted: {unit.redactions.map((r) => `${r.id} (${r.remaining})`).join(', ')}</p>}
-      {intent && <p className={styles.shift}>Intent {intent.order}: {intent.description}</p>}
+      {intent && (
+        <p className={styles.shift}>
+          Intent {intent.order}: {intent.description}
+        </p>
+      )}
     </section>
   );
 }

@@ -19,12 +19,17 @@ export {
   skipMarginNote,
   startExpedition,
   takeLoot,
+  buyWare,
+  leaveMerchant,
+  chooseCache,
+  scoutNode,
+  styleBounty,
   unlockDiscipline,
   type RunRejection,
   type RunStep,
 } from '../expedition/session';
 export { choices, allPaths, nodeById } from '../expedition/map';
-export { DISCIPLINES, DISCOVERIES, MARGINAL_NOTES, SCRIPTORIUM_REST, type Discipline, type DiscoveryEvent } from '../expedition/content';
+export { DISCIPLINES, DISCOVERIES, MARGINAL_NOTES, MERCHANT, SCRIPTORIUM_REST, STYLE, type Discipline, type DiscoveryEvent } from '../expedition/content';
 export { DISMANTLE_INK, SATCHEL_LIMIT, glyphKey, glyphsOf, ownedGlyphs, subtract, checkMarginNote, checkRewrite } from '../expedition/inventory';
 export { INSIGHT, newProfile } from '../expedition/codex';
 export { FEATURES, FEATURE_TEXT, TUTORIAL_KIT, visibleFeatures, type Feature } from '../expedition/apprentice';
@@ -42,4 +47,6 @@ export type {
   Profile,
   Session,
   Stage,
+  Bounty,
+  Ware,
 } from '../expedition/types';

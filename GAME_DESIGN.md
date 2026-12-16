@@ -543,7 +543,7 @@ Enemies use the core's **utility AI**: every legal action — cast, move, move-t
 
 ### 4.1 The expedition
 
-An expedition crosses **three Folios** — regions where a fragment of the Canon still holds — and ends at a final Warden. Each Folio is a branching map of 7 layers: an entry, five layers of choice, and a Warden.
+An expedition crosses **three Folios** — regions where a fragment of the Canon still holds — and ends at a final Warden. Each Folio is a branching map of 11 layers: an entry, nine layers of choice (three to five nodes wide), and a Warden.
 
 | Node | Weight | What it offers |
 |---|---|---|
@@ -552,10 +552,11 @@ An expedition crosses **three Folios** — regions where a fragment of the Canon
 | **Discovery** | 15 | A lore event with choices; guarantees one new glyph or an Unrecorded law demonstration. |
 | **Elite** | 10 | A harder fight with a rare glyph and 20 Ink. Never on layer 1. |
 | **Experiment** | 10 | *Dangerous Experiment* — see below. |
-| **Merchant** | 8 | Buy and sell glyphs and Tomes for Ink. |
+| **Merchant** | 8 | Buy and sell glyphs and Tomes for Ink. In the slice: two common glyphs (12 Ink), one rare (25) and a healing draught (+8 HP, 10), each sold once; loose glyphs sell for 3. Never on layer 1. |
+| **Sealed Cache** | 8 | Choose one of three glyphs, the first of them rare. |
 | **Warden** | end | The Folio's boss. +1 grimoire slot, a Tome, 30 Ink. |
 
-Map rules, checked on generation: edges never cross; along every path you are never more than 3 layers from the last Scriptorium (or the entry) to the next one (or the Warden); no path has more than one Merchant; Elites never appear on layer 1 or back-to-back. A seed that breaks a rule is regenerated, so every seed still yields one map.
+Map rules, checked on generation: edges never cross; along every path you are never more than 4 layers from the last Scriptorium (or the entry) to the next one (or the Warden) — 3 over the old seven layers made a third of every route a Scriptorium; no path has more than one Merchant; Elites never appear on layer 1 or back-to-back. A seed that breaks a rule is regenerated, so every seed still yields one map.
 
 #### Dangerous Experiments
 
@@ -1069,7 +1070,7 @@ Everything in the slice exists to test that claim, and nothing else.
 | **Testing Arena** | 3 presets, step-through resolution | Mirror preset |
 | **Combat** | 10×10, elevation 0–2, directional cover, line of sight, destructibles, ground + air terrain, reactions for the six Sources, numbered intents with tile vs lock-on, redirection, interrupts, friendly fire, collisions and ledges | chasms, conveyors, rotating terrain |
 | **Enemies** | Drowned Archive: Inkling, Tide Acolyte, Archivist Sentinel, Bound Tome, and the Drowned Lexicon Warden | Wariness |
-| **Run** | one Folio, 7 layers; Skirmish, Elite, Discovery, Scriptorium, Warden; 6 chamber templates; Margin Notes | Merchant, Experiment, Capture |
+| **Run** | one Folio, 11 layers; Skirmish, Elite, Discovery, Scriptorium, Merchant, Sealed Cache, Warden; 6 chamber templates; Margin Notes; a style bounty in Ink for multi-kills, terrain reactions and untouched wins | Experiment, Capture |
 | **Progression** | glyph drops, 4 grimoire slots, Codex (reactions and enemies), Insight, 1 extra Discipline | Heresies, dailies, spell codes |
 | **Presentation** | clean 2D board, Source colour and pattern language, intent overlay, readable resolution log, Tactical View | illustrated art, animation, audio |
 

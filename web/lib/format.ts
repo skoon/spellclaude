@@ -15,6 +15,8 @@ const REASONS: Readonly<Record<string, string>> = {
   too_many_changes: 'a Margin Note allows one glyph added, removed or swapped, in one spell',
   slot_count: 'the grimoire has the wrong number of slots',
   rested_already: 'you have already rested here',
+  not_enough_ink: 'not enough Ink',
+  sold_out: 'that has already been sold',
   not_enough_insight: 'not enough Insight',
   wrong_stage: 'that cannot be done from here',
   not_reachable: 'that page is not reachable from where you stand',

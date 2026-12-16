@@ -218,6 +218,38 @@ The presentation milestone: the board becomes a canvas, the event stream drives 
 
 **Tests.** The renderer draws through a recording 2D context, so draw calls are asserted in jsdom without pixels: layer order, one mark per unit, patterns by Source, intent weighting. The DOM mirror keeps the existing board tests honest. The animation scheduler is a pure function from events to a timeline and is tested as one, including the reduced-motion and skip paths. Browser verification with screenshots at desktop and 375px, in both themes.
 
+
+### M7 — A longer Folio, a livelier board
+
+Scott's brief: a UI and graphics pass on the play area and sprites, a longer path with more choices, and five changes of my own that make the game look better and play better. Time-boxed to one session.
+
+#### M7.1 Play area and sprites (web)
+
+- **Depth**: walls drawn as raised blocks, a lit top edge and a shadowed face where they meet the floor, with a soft shadow cast onto the flagstones; units stand on a drop-shadow ellipse instead of a flat pool.
+- **Light**: warm light pools around braziers and flames, a cool shimmer on water, a vignette, and an illuminated-manuscript frame (gilt rule, corner flourishes) around the board.
+- **Sprites with life**: an idle breathing bob, each enemy turned to face you, a white hit flash and a recoil during playback, death as the sprite sinking into an ink blot, and a pip health bar under every unit.
+- An ambient loop drives the idle motion only in the painted view with motion allowed; Tactical View and reduced motion stay still, and the loop stops when the tab is hidden.
+- **Limit**: the pixel-art PNGs are built by the `pxl` tool, which is not on this machine, so `art/board.px.js` and the PNGs are left alone. The sprite work here is in how they are drawn, not the pixels themselves.
+
+#### M7.2 A longer Folio with more choices (engine and web)
+
+- **11 layers** instead of 7 (entry, nine layers of choice, Warden); layers 3–5 nodes wide instead of 2–4; extra non-crossing links so most nodes offer two or three ways on.
+- **Merchant** (§4.1, weight 8, at most one per path): three glyphs for sale (common 12 Ink, rare 25) and a healing draught (+8 HP, 10 Ink), each bought once. Ink finally has a use.
+- **Sealed Cache** (new, weight 8): choose one of three glyphs, free. A pick rather than a random drop.
+- Threat grows more gently over the longer road: `6 + 2 × layer` (layer 9 buys 24, the old layer 5 bought 21).
+- Save schema 3: a run saved before this is refused and discarded, as with every earlier shape change.
+- **Map screen**: drawn node roundels per kind, the route taken inked in, open nodes pulsing, a legend, and the current page scrolled into view.
+
+#### M7.3 Five changes of my own
+
+1. **Impact feedback**: damage and healing numbers rise from the unit, the sprite flashes, and a big hit (8 or more) shakes the board slightly. Reduced motion holds the numbers still and skips the shake.
+2. **Spells leave trails in their Source**: embers for Fire, flakes for Frost, sparks for Lightning, droplets for Water, and so on, along the travel beat.
+3. **Turn banners**: "Your turn · Round 3" and "The Archive moves" sweep across the board at each phase change.
+4. **Style bounty**: bonus Ink after a fight for flair — +3 for each kill past the first in a single cast, +2 for each terrain reaction your spells set off, +5 for a fight won without losing HP — itemised on the loot screen. It rewards inventive spells, and the Merchant gives the Ink somewhere to go.
+5. **Scouting on the map**: focusing or hovering a fight node shows who waits there ("Inkling ×2, Tide Acolyte"), so choosing a route is a real decision.
+
+**Tests.** Map rules over hundreds of seeds at the new size, including the one-Merchant rule; Merchant and Cache purchases, refusals and Ink accounting; the style bounty from scripted event streams; scouting matches the fight you then enter; renderer draw calls for shadows, light pools, pip bars, floating numbers and banners through the recording context; the map screen's legend and scouting text. Browser check at desktop and 375px in both themes.
+
 ---
 
 ## 4. Testing strategy
