@@ -86,6 +86,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: ./web
     needs: build
     steps:
       - name: Deploy to GitHub Pages
