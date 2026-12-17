@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 const nextConfig = {
   // A pure client-side game: no server, deployable as static files.
   output: 'export',
+  basePath: "/spellclaude",
   // The engine lives in ../src and is compiled as part of this app.
   experimental: { externalDir: true },
   // The app compiles code from the repository root, which has its own lockfile.
