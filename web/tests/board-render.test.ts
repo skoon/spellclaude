@@ -264,6 +264,19 @@ describe('renderScene', () => {
     expect(drawn(true).size).toBe(0);
   });
 
+  it('draws sprites crisp by default, and smoothed for a painted sprite set', () => {
+    const state = start();
+    const sprites = new Map([['apostate', { name: 'apostate' } as unknown as CanvasImageSource]]);
+    const smoothing = (smooth?: boolean) => {
+      const { ctx, calls } = recordingContext();
+      renderScene(ctx, { scene: sceneOf(state), cell: CELL, paint: PAINT, textures: TEXTURES, sprites, smooth });
+      return calls.find((c) => c.name === 'drawImage')!.state.imageSmoothingEnabled;
+    };
+    expect(smoothing()).toBe(false);
+    expect(smoothing(false)).toBe(false);
+    expect(smoothing(true)).toBe(true);
+  });
+
   it('draws ground terrain and chasms as sprites when loaded, keeping the countdown ring', () => {
     const state = start();
     const tile = (x: number, y: number) => state.battle.board.tiles[y * state.battle.board.width + x]!;

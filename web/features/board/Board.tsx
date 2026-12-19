@@ -6,7 +6,7 @@ import styles from './board.module.css';
 import { readPaint, type Paint } from './paint';
 import { renderScene } from './render';
 import { buildScene, type Highlight } from './scene';
-import { loadSprites, type Sprites } from './sprites';
+import { chosenSet, loadSprites, SPRITE_SETS, type Sprites } from './sprites';
 import { makeTextures, type Textures } from './textures';
 import type { Frame } from './timeline';
 
@@ -89,6 +89,7 @@ export function Board(props: BoardProps) {
   const [width, setWidth] = useState(0);
   const [paint, setPaint] = useState<Paint | null>(null);
   const [sprites, setSprites] = useState<Sprites | undefined>(undefined);
+  const [smooth, setSmooth] = useState(false);
   const textures = useRef<{ paint: Paint; textures: Textures } | null>(null);
   const ambient = useAmbientClock(!props.tactical);
 
@@ -125,7 +126,9 @@ export function Board(props: BoardProps) {
 
   useEffect(() => {
     let live = true;
-    void loadSprites().then((loaded) => live && setSprites(loaded));
+    const set = chosenSet(window.location.search);
+    setSmooth(SPRITE_SETS[set]!.smooth);
+    void loadSprites(set).then((loaded) => live && setSprites(loaded));
     return () => {
       live = false;
     };
@@ -147,8 +150,8 @@ export function Board(props: BoardProps) {
       };
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    renderScene(ctx, { scene, cell, paint, textures: textures.current.textures, sprites, frame, ambient });
-  }, [scene, width, paint, sprites, frame, ambient]);
+    renderScene(ctx, { scene, cell, paint, textures: textures.current.textures, sprites, smooth, frame, ambient });
+  }, [scene, width, paint, sprites, smooth, frame, ambient]);
 
   const tones = useMemo(() => new Map(scene.highlights.map((h) => [`${h.at.x},${h.at.y}`, h.tone])), [scene.highlights]);
 

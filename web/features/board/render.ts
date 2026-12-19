@@ -61,6 +61,8 @@ export interface RenderInput {
   readonly textures: Textures;
   /** Pixel-art sprites for the painted view; anything missing is drawn in vectors. */
   readonly sprites?: Sprites;
+  /** Draw sprites smoothed: for painted sprite sets. Pixel art stays crisp. */
+  readonly smooth?: boolean;
   readonly frame?: Frame | null;
   /** Seconds on the ambient clock that makes units breathe and fire flicker; null keeps the board still. */
   readonly ambient?: number | null;
@@ -73,7 +75,7 @@ export type Layer = (typeof LAYERS)[number];
 export function renderScene(ctx: Ctx2D, input: RenderInput): void {
   const { scene, cell } = input;
   ctx.clearRect(0, 0, scene.width * cell, scene.height * cell);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = input.smooth ?? false;
   const shake = input.frame?.shake ?? 0;
   for (const layer of LAYERS) {
     input.trace?.({ layer });

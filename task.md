@@ -158,3 +158,20 @@ Kept: `src/core/*`, `src/grid/coords.ts`.
 - `pxl`, which builds the sprite PNGs, is not on this machine; `art/board.px.js` and the PNGs are untouched
 - Prettier reflowed some untouched lines in `Battle.tsx` while I added the banners
 - Saved runs from before schema 3 are refused and discarded, as designed
+
+## Sprite takes — five sets for review
+- [x] A sprite sculptor in `web/art/styles` (TypeScript, no new dependencies): parts as distance fields, lit as raised surfaces, then banded, dithered, outlined, painted or inked per style; its own PNG writer
+- [x] Five takes, each redrawing the 8 units, braziers, levers, floors (with dark-theme versions), raised boards, walls, crates, shelves, flames and puddles: Cute (24 px), Gothic (32 px), 16-bit (32 px), Realistic (64 px, smoothed), Illuminated woodcut (48 px, smoothed)
+- [x] `npm run art:styles` writes `web/public/art/styles/<set>/*.png` and the review page `/art/styles/index.html` (each set in a sample room, its cast and its tiles, beside the current sprites; light or dark floors; three square sizes)
+- [x] `?sprites=<set>` on the game swaps a set in; anything a set doesn't draw (ice, oil, ink, chasm…) stays the current sprite; painted sets draw smoothed
+- [x] Tests (26 new web tests: PNG writer, colour ramps, shapes and rendering, the set switch, the page; 481 engine, 154 web), typechecks, browser check of the page in both themes and of gothic and realistic on a real board
+- [x] Review: the illuminated woodcut chosen
+
+## The woodcut becomes the game's art
+- [x] The eight sprites no take drew yet, in every take: ice (crosshatch), charged ground (zigzag), rubble (blocks), oil (sheen), ink (dots), grate (grid), curtain (bars), chasm; each keeps its legend motif so the board still reads without colour
+- [x] Woodcut parts can be left uninked (`ink: false`) for washes and sheens that would otherwise vanish into a black line
+- [x] The board draws the woodcut set by default, smoothed; `?sprites=original` brings back the first pixel art (`art/board.px.js`), and the other takes stay selectable
+- [x] Review page: the original pixel art as the baseline, the woodcut row opens the game, the sample room and tile strip show every terrain
+- [x] Tests, typechecks, browser check of the default board
+- [x] The other four takes and the original pixel art stay, as candidate theme options
+- [ ] ⏸ Review

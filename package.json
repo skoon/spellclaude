@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "build": "npm --prefix web run build"
+    "build": "npm --prefix web run build",
+    "art:styles": "tsx web/art/styles/build.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
