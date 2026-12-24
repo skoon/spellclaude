@@ -16,7 +16,7 @@ src/resolution/  the resolver: six steps, Resolution Queue, Five Seals, casting,
 src/encounter/   tactical combat: enemy intents and AI, interrupts, the Drowned Archive roster, Encounter 1, the tide
 src/expedition/  the run: Folio map, chambers and squads, objectives, loot, Codex and Insight, Post-Mortem, saves
 src/api/         the only surface the web client uses: editor model, cast preview, Testing Arena, encounters, expeditions
-web/             Next.js client — title screen, expedition, battle view, the Scriptorium editor and Testing Arena
+web/             React client, built with Vite — title screen, expedition, battle view, the Scriptorium editor and Testing Arena
 tests/v2/        engine tests for the above
 src/(everything else), tests/*.test.ts   v1 core, retiring after the M2 checkpoint
 ```
@@ -48,6 +48,10 @@ Then open http://localhost:3100. Web component tests:
 ```bash
 npm test
 ```
+
+## Deploying
+
+Pushing to `master` on GitHub runs `.github/workflows/deploy.yml`: it typechecks, tests and builds the game, then publishes `web/dist` to GitHub Pages. The repository's Pages source must be set to GitHub Actions. The build uses relative addresses, so it runs from any folder without configuration.
 
 ## Scope today
 

@@ -1,5 +1,3 @@
-'use client';
-
 import {
   ARENA_CASTER_ID,
   ARENA_PRESETS,

@@ -175,3 +175,12 @@ Kept: `src/core/*`, `src/grid/coords.ts`.
 - [x] Tests, typechecks, browser check of the default board
 - [x] The other four takes and the original pixel art stay, as candidate theme options
 - [ ] ⏸ Review
+
+## Vite instead of Next.js, and a working GitHub Pages deploy
+- Why the first eleven tries failed: the workflow installed and uploaded from the repository root while the app is in `web/`, later triggered on `main` when the branch is `master`, and `basePath` did not reach the sprite addresses
+- [x] Merged the GitHub-side commits into local `master`
+- [x] `web/index.html`, `web/app/main.tsx` and `web/vite.config.mts` replace the Next.js config, layout and page; dev stays on port 3100, and the build typechecks first and writes `web/dist`
+- [x] Sprite addresses relative, in the game and on the review page
+- [x] `.github/workflows/deploy.yml`: typecheck, engine and web tests, build, publish
+- [x] The workflow's steps rehearsed on Linux with Node 24 from a clean copy; the build played from `/spellclaude/`
+- [ ] ⏸ Push, and check the live site

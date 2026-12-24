@@ -1,5 +1,3 @@
-'use client';
-
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import {
   FEATURES,
@@ -180,8 +178,6 @@ function Workshop({ onEnterBattle, expedition, features, grammar, navigation }: 
 
   return (
     <DndContext
-      // A stable id keeps dnd-kit's generated ARIA ids identical on server and client.
-      id="scriptorium"
       sensors={sensors}
       accessibility={{
         screenReaderInstructions: {

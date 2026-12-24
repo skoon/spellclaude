@@ -1,20 +1,15 @@
-import react from '@vitejs/plugin-react';
-import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
+import { defineConfig, mergeConfig } from 'vitest/config';
+import viteConfig from './vite.config.mjs';
 
-export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      '@engine': fileURLToPath(new URL('../src', import.meta.url)),
-      '@': fileURLToPath(new URL('.', import.meta.url)),
+export default mergeConfig(
+  viteConfig,
+  defineConfig({
+    test: {
+      environment: 'jsdom',
+      globals: true,
+      include: ['tests/**/*.test.tsx', 'tests/**/*.test.ts'],
+      setupFiles: ['tests/setup.ts'],
+      css: { modules: { classNameStrategy: 'non-scoped' } },
     },
-  },
-  test: {
-    environment: 'jsdom',
-    globals: true,
-    include: ['tests/**/*.test.tsx', 'tests/**/*.test.ts'],
-    setupFiles: ['tests/setup.ts'],
-    css: { modules: { classNameStrategy: 'non-scoped' } },
-  },
-});
+  }),
+);

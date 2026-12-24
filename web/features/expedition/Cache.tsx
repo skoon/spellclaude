@@ -1,5 +1,3 @@
-'use client';
-
 import type { ExpeditionState, Glyph } from '@engine/api';
 import { glyphInfo } from '@/lib/glyphs';
 import { GlyphTag, RunStatus } from './parts';

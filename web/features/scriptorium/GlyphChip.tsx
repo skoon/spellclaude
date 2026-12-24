@@ -1,5 +1,3 @@
-'use client';
-
 import { useDraggable } from '@dnd-kit/core';
 import type { Glyph } from '@engine/api';
 import { glyphInfo, glyphKey, signed, sourceColor } from '@/lib/glyphs';

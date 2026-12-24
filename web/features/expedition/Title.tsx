@@ -1,5 +1,3 @@
-'use client';
-
 import { DISCIPLINES, type DisciplineId, type Session } from '@engine/api';
 import { useState } from 'react';
 import styles from './expedition.module.css';

@@ -1,5 +1,3 @@
-'use client';
-
 import { GLOSSARY, type GlossaryEntry } from '@engine/api';
 import { useId, useState, type KeyboardEvent } from 'react';
 import styles from './help.module.css';

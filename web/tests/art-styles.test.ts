@@ -190,8 +190,8 @@ describe('styles', () => {
 
   it('matches the game: every style is a sprite set, served from its folder and smoothed the same way', () => {
     expect(new Set(Object.keys(SPRITE_SETS))).toEqual(new Set(['original', ...STYLES.map((s) => s.id)]));
-    for (const style of STYLES) expect(SPRITE_SETS[style.id]).toEqual({ base: `/art/styles/${style.id}/`, smooth: style.smooth });
-    expect(SPRITE_SETS.original).toEqual({ base: '/art/sprites/', smooth: false });
+    for (const style of STYLES) expect(SPRITE_SETS[style.id]).toEqual({ base: `art/styles/${style.id}/`, smooth: style.smooth });
+    expect(SPRITE_SETS.original).toEqual({ base: 'art/sprites/', smooth: false });
   });
 
   it('makes the woodcut the game\'s own set', () => {
@@ -226,11 +226,18 @@ describe('review page', () => {
     expect(html).toContain('<title>Sprite Takes</title>');
     const sets = JSON.parse(/const SETS = (.*);/.exec(html)![1]!) as { id: string; base: string }[];
     expect(sets.map((s) => s.id)).toEqual(['original', ...STYLES.map((s) => s.id)]);
-    expect(sets[0]!.base).toBe('/art/sprites/');
-    expect(sets[1]!.base).toBe('/art/styles/cute/');
-    expect(html).toContain("'/?sprites=' + set.id");
+    expect(sets[0]!.base).toBe('../sprites/');
+    expect(sets[1]!.base).toBe('cute/');
+    expect(html).toContain("'../../?sprites=' + set.id");
     expect(html).toContain('const VERSION = "v1";');
     expect(html).toContain('const DEFAULT_SET = "woodcut";');
+  });
+
+  it('finds its sprites beside it, wherever the game is served from', () => {
+    const page = 'https://example.test/game/art/styles/index.html';
+    const sets = JSON.parse(/const SETS = (.*);/.exec(reviewPage(STYLES, 'v1'))![1]!) as { id: string; base: string }[];
+    const served = Object.fromEntries(sets.map((s) => [s.id, new URL(s.base, page).pathname]));
+    expect(served).toEqual(Object.fromEntries(Object.entries(SPRITE_SETS).map(([id, set]) => [id, new URL(set.base, 'https://example.test/game/').pathname])));
   });
 });
 
@@ -250,9 +257,14 @@ describe('sprite set switch', () => {
   });
 
   it('takes every sprite from the chosen set', () => {
-    expect(spritePath('apostate', 'woodcut')).toBe('/art/styles/woodcut/apostate.png');
-    expect(spritePath('ink', 'gothic')).toBe('/art/styles/gothic/ink.png');
-    expect(spritePath('ink', 'original')).toBe('/art/sprites/ink.png');
+    expect(spritePath('apostate', 'woodcut')).toBe('art/styles/woodcut/apostate.png');
+    expect(spritePath('ink', 'gothic')).toBe('art/styles/gothic/ink.png');
+    expect(spritePath('ink', 'original')).toBe('art/sprites/ink.png');
     expect(() => spritePath('ink', 'baroque')).toThrow(/No sprite set 'baroque'/);
+  });
+
+  it.each(Object.keys(SPRITE_SETS))('finds the %s sprites when the game is served from a subfolder, as on GitHub Pages', (set) => {
+    const { pathname } = new URL(spritePath('apostate', set), 'https://example.test/game/');
+    expect(pathname).toMatch(/^\/game\/art\/.+\/apostate\.png$/);
   });
 });

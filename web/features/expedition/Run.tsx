@@ -1,5 +1,3 @@
-'use client';
-
 import {
   FEATURE_TEXT,
   SCRIPTORIUM_REST,

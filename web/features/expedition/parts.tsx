@@ -1,5 +1,3 @@
-'use client';
-
 import type { ExpeditionState, Glyph } from '@engine/api';
 import { SATCHEL_LIMIT } from '@engine/api';
 import { glyphInfo, sourceColor } from '@/lib/glyphs';

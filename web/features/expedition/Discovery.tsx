@@ -1,5 +1,3 @@
-'use client';
-
 import { discoveryEvent, type ExpeditionState } from '@engine/api';
 import { RunStatus } from './parts';
 import { PageHeader } from '../shell/PageHeader';

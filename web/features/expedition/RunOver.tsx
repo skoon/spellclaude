@@ -1,5 +1,3 @@
-'use client';
-
 import { frames, type CodexRecord, type ExpeditionState, type ResolutionFrame } from '@engine/api';
 import { useState } from 'react';
 import { describeReaction } from '@/lib/expedition';

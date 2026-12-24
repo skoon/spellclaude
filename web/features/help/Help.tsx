@@ -1,5 +1,3 @@
-'use client';
-
 import { GLOSSARY } from '@engine/api';
 import { useEffect, useRef } from 'react';
 import styles from './help.module.css';

@@ -1,5 +1,3 @@
-'use client';
-
 import { DISMANTLE_INK, type ExpeditionState, type Stage, type Ware } from '@engine/api';
 import { glyphInfo } from '@/lib/glyphs';
 import { GlyphTag, RunStatus } from './parts';

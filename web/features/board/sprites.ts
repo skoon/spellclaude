@@ -18,19 +18,19 @@ export const SPRITE_NAMES: readonly string[] = [
 ];
 
 export interface SpriteSet {
-  /** Where its PNGs are served from. */
+  /** Where its PNGs are, relative to the page: the game may be served from a subfolder. */
   readonly base: string;
   /** Draw smoothed: painted sets. Pixel sets stay crisp. */
   readonly smooth: boolean;
 }
 
 export const SPRITE_SETS: Readonly<Record<string, SpriteSet>> = {
-  woodcut: { base: '/art/styles/woodcut/', smooth: true },
-  original: { base: '/art/sprites/', smooth: false },
-  cute: { base: '/art/styles/cute/', smooth: false },
-  gothic: { base: '/art/styles/gothic/', smooth: false },
-  snes: { base: '/art/styles/snes/', smooth: false },
-  realistic: { base: '/art/styles/realistic/', smooth: true },
+  woodcut: { base: 'art/styles/woodcut/', smooth: true },
+  original: { base: 'art/sprites/', smooth: false },
+  cute: { base: 'art/styles/cute/', smooth: false },
+  gothic: { base: 'art/styles/gothic/', smooth: false },
+  snes: { base: 'art/styles/snes/', smooth: false },
+  realistic: { base: 'art/styles/realistic/', smooth: true },
 };
 
 export const DEFAULT_SET = 'woodcut';

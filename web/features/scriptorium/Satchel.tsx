@@ -1,5 +1,3 @@
-'use client';
-
 import { previewDrop, type ClausePath, type Glyph, type Incantation } from '@engine/api';
 import { FAMILY_LABELS, FAMILY_ORDER, allGlyphs, glyphKey, type Family } from '@/lib/glyphs';
 import { GlyphChip } from './GlyphChip';

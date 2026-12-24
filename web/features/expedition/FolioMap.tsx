@@ -1,5 +1,3 @@
-'use client';
-
 import { analyze, choices, glyphsOf, nodeById, scoutNode, type ExpeditionState, type MapNode, type NodeKind } from '@engine/api';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NODE_LABELS, NODE_MARKS, NODE_SUMMARIES } from '@/lib/expedition';

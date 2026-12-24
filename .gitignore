@@ -1,9 +1,8 @@
 # Dependencies
 node_modules/
 
-# Next.js: build cache and the static export
-web/.next/
-web/out/
+# The built game
+web/dist/
 
 # TypeScript incremental build info
 *.tsbuildinfo

@@ -1,5 +1,3 @@
-'use client';
-
 import { analyze, type Incantation, type SpellTemplate } from '@engine/api';
 import { useRef } from 'react';
 import { useAnnounce } from '../announcer';

@@ -1,5 +1,3 @@
-'use client';
-
 import { createContext, useCallback, useContext, type ReactNode } from 'react';
 import type { TelemetryRecord } from '@/lib/telemetry';
 

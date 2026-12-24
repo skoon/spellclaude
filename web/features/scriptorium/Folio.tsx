@@ -1,5 +1,3 @@
-'use client';
-
 import { APOSTATE, pathKey, type Analysis, type Incantation } from '@engine/api';
 import { useId } from 'react';
 import { signed } from '@/lib/glyphs';

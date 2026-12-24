@@ -1,5 +1,3 @@
-'use client';
-
 import { DISCIPLINES, MARGINAL_NOTES, type DisciplineId, type Profile } from '@engine/api';
 import { useState } from 'react';
 import { summarise, type Telemetry } from '@/lib/telemetry';

@@ -1,5 +1,3 @@
-'use client';
-
 import type { BattleState, TacticsEvent } from '@engine/api';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildScene, type SceneUnit } from './scene';

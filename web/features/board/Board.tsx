@@ -1,5 +1,3 @@
-'use client';
-
 import type { BattleState, Coord, Fixture, Intent, UnitForecast } from '@engine/api';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import styles from './board.module.css';

@@ -14,7 +14,7 @@ interface PageSet {
   readonly brief: string;
   readonly size: number;
   readonly smooth: boolean;
-  /** Where this set's PNGs are served from. */
+  /** Where this set's PNGs are, relative to the review page. */
   readonly base: string;
 }
 
@@ -24,12 +24,12 @@ const ORIGINAL: PageSet = {
   brief: 'The game\'s first sprites, for comparison: 16 pixels, hand-placed, with a one-pixel black outline.',
   size: 16,
   smooth: false,
-  base: '/art/sprites/',
+  base: '../sprites/',
 };
 
 /** `version` goes on every image address, so a rebuild is never hidden behind the browser's cache. */
 export function reviewPage(styles: readonly Style[], version: string): string {
-  const sets: PageSet[] = [ORIGINAL, ...styles.map((s) => ({ id: s.id, name: s.name, brief: s.brief, size: s.size, smooth: s.smooth, base: `/art/styles/${s.id}/` }))];
+  const sets: PageSet[] = [ORIGINAL, ...styles.map((s) => ({ id: s.id, name: s.name, brief: s.brief, size: s.size, smooth: s.smooth, base: `${s.id}/` }))];
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -274,7 +274,7 @@ async function render() {
     about.querySelector('p').textContent = set.brief;
     const tryIt = document.createElement('a');
     tryIt.className = 'try';
-    tryIt.href = set.id === DEFAULT_SET ? '/' : '/?sprites=' + set.id;
+    tryIt.href = set.id === DEFAULT_SET ? '../../' : '../../?sprites=' + set.id;
     tryIt.textContent = set.id === DEFAULT_SET ? 'Open the game (its sprites)' : 'Try ' + set.name + ' on the board';
     about.append(tryIt);
     const strips = document.createElement('div');

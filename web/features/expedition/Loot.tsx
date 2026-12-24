@@ -1,5 +1,3 @@
-'use client';
-
 import { DISMANTLE_INK, SATCHEL_LIMIT, type ExpeditionState, type Glyph, type Stage } from '@engine/api';
 import { useState } from 'react';
 import { glyphInfo } from '@/lib/glyphs';
